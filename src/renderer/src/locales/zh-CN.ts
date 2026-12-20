@@ -158,6 +158,7 @@ export const zhCN = {
   'player.idleArtist': '从曲库中选择一首歌曲',
   'player.play': '播放',
   'player.pause': '暂停',
+  'player.stop': '停止',
   'player.previous': '上一首',
   'player.next': '下一首',
   'player.shuffle': '随机播放',

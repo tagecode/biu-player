@@ -72,6 +72,12 @@ test('scans a folder, shows a track, and plays it', async () => {
       .poll(async () => page.evaluate(async () => (await window.biu.playback.getState()).status))
       .toBe('paused')
     await expect(page.getByTestId('player-play')).toHaveAttribute('aria-label', '播放')
+
+    await page.getByTestId('player-stop').click()
+    await expect
+      .poll(async () => page.evaluate(async () => (await window.biu.playback.getState()).status))
+      .toBe('stopped')
+    await expect(page.getByTestId('player-play')).toHaveAttribute('aria-label', '播放')
   } finally {
     if (runtime) await runtime.app.close().catch(() => undefined)
     removeUserDataDir(userDataDir)

@@ -340,11 +340,50 @@ function Invoke-BiuUninstall {
   $uninstaller = Get-UninstallerPath $InstallDir
   Write-Host "Running uninstaller: $uninstaller /S /currentuser"
   $process = Start-Process -FilePath $uninstaller -ArgumentList @('/S', '/currentuser') -Wait -PassThru
-  if ($process.ExitCode -ne 0) {
-    Write-Host "Uninstaller returned exit code $($process.ExitCode); still waiting for cleanup"
-  }
-  Wait-Until -Description 'uninstall cleanup' -TimeoutSeconds 120 -Condition {
-    @(Get-InstallRecords).Count -eq 0 -and -not (Test-Path -LiteralPath $InstallDir)
+  Write-Host "Uninstaller exited with code $($process.ExitCode)"
+  try {
+    Wait-Until -Description 'uninstall cleanup' -TimeoutSeconds 120 -Condition {
+      @(Get-InstallRecords).Count -eq 0 -and -not (Test-Path -LiteralPath $InstallDir)
+    }
+  } catch {
+    $remainingRecords = @(Get-InstallRecords)
+    $installDirExists = Test-Path -LiteralPath $InstallDir
+    Write-Host "Uninstall cleanup timed out: records=$($remainingRecords.Count); installDirExists=$installDirExists"
+    foreach ($remainingRecord in $remainingRecords) {
+      Write-Host "  record: hive=$($remainingRecord.Hive) key=$($remainingRecord.RegistryKey) dir=$($remainingRecord.InstallDir)"
+    }
+    if ($installDirExists) {
+      $remainingFiles = @(Get-ChildItem -LiteralPath $InstallDir -Force -Recurse -File -ErrorAction SilentlyContinue)
+      $remainingDirectories = @(Get-ChildItem -LiteralPath $InstallDir -Force -Recurse -Directory -ErrorAction SilentlyContinue)
+      Write-Host "  install dir contents: files=$($remainingFiles.Count); directories=$($remainingDirectories.Count)"
+      $remainingFiles | Sort-Object FullName | Select-Object -First 80 | ForEach-Object {
+        Write-Host "    file: $($_.FullName) attributes=$($_.Attributes) size=$($_.Length)"
+      }
+      $remainingDirectories | Sort-Object FullName | Select-Object -First 80 | ForEach-Object {
+        Write-Host "    directory: $($_.FullName) attributes=$($_.Attributes)"
+      }
+    }
+    $allProcesses = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+    $candidates = @($allProcesses | Where-Object {
+      $_.Name -like 'biu-player*' -or
+      $_.Name -like 'Uninstall*.exe' -or
+      $_.Name -like 'Au_*.exe' -or
+      ($_.ExecutablePath -and $_.ExecutablePath -like (Join-Path $InstallDir '*')) -or
+      ($_.CommandLine -and $_.CommandLine -match 'biu-player|BiuPlayer')
+    })
+    Write-Host "  matching processes: $($candidates.Count)"
+    foreach ($candidate in $candidates) {
+      Write-Host "  process: $($candidate.Name) pid=$($candidate.ProcessId) path=$($candidate.ExecutablePath) command=$($candidate.CommandLine)"
+    }
+    if ($installDirExists) {
+      try {
+        Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction Stop
+        Write-Host '  diagnostic removal probe: succeeded (no file lock)'
+      } catch {
+        Write-Host "  diagnostic removal probe: failed: $($_.Exception.Message)"
+      }
+    }
+    throw
   }
 }
 

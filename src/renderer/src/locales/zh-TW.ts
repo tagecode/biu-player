@@ -161,6 +161,7 @@ export const zhTW = {
   'player.idleArtist': '從曲庫中選擇一首歌曲',
   'player.play': '播放',
   'player.pause': '暫停',
+  'player.stop': '停止',
   'player.previous': '上一首',
   'player.next': '下一首',
   'player.shuffle': '隨機播放',
