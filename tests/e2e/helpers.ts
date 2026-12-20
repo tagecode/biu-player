@@ -112,6 +112,31 @@ export function seedLibrary(userDataDir: string, count: number): void {
   }
 }
 
+export function seedPlaylist(userDataDir: string, count: number, name = 'E2E playlist'): number {
+  const database = new Database(join(userDataDir, 'library.db'))
+  try {
+    const now = Date.now()
+    const playlist = database
+      .prepare(
+        'INSERT INTO playlists (name, sort_order, created_at, updated_at) VALUES (?, (SELECT COALESCE(MAX(sort_order) + 1, 0) FROM playlists), ?, ?)'
+      )
+      .run(name, now, now)
+    const playlistId = Number(playlist.lastInsertRowid)
+    const insert = database.prepare(
+      'INSERT INTO playlist_items (playlist_id, track_id, sort_order, added_at) VALUES (?, ?, ?, ?)'
+    )
+    const tracks = database
+      .prepare('SELECT id FROM tracks ORDER BY id LIMIT ?')
+      .all(count) as Array<{ id: number }>
+    database.transaction(() => {
+      tracks.forEach((track, index) => insert.run(playlistId, track.id, index + 1, now))
+    })()
+    return playlistId
+  } finally {
+    database.close()
+  }
+}
+
 export function writeSineWav(path: string, seconds = 2, sampleRate = 44100, channels = 2): void {
   const frameCount = sampleRate * seconds
   const dataSize = frameCount * channels * 2
