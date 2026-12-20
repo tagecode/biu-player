@@ -82,7 +82,7 @@ pnpm run build:mac
 
 默认会产出 x64 与 arm64 的 dmg（见 `electron-builder.yml` 的 `mac.target`），文件名格式为 `BiuPlayer_<version>_mac_<arch>.dmg`。在 Apple Silicon 上构建 x64 或反之，需要为引擎传入对应架构（例如 `-DCMAKE_OSX_ARCHITECTURES=arm64`），并在目标架构上重新跑引擎测试。
 
-产物未签名/未公证；本机分发前请按 [Troubleshooting.md](Troubleshooting.md) 处理 Gatekeeper 提示。发布流程中的签名与 notarization 后续在 T3-07/T3-08 处理。
+产物未签名/未公证；本机分发前请按 [Troubleshooting.md](Troubleshooting.md) 处理 Gatekeeper 提示。0.1.0 不提供 Apple Developer ID / Windows EV 签名，按 [UserGuide.md](UserGuide.md) 的未签名安装指引操作。
 
 ## 4. Windows
 

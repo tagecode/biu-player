@@ -17,7 +17,8 @@
 
 - Vitest：25 个文件、134 项通过；核心逻辑整体 85.55% statements / 86.94% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
-- E2E：31 项通过，含核心路径与新增安全回归。
+- E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
+- Windows 安装器验证：GitHub Actions `windows-installer` 对 NSIS 安装/升级/卸载、文件关联、开机启动、portable zip 与 `--hidden` 启动执行 178 项检查，当前通过。
 - 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳与三平台复测见 T3-04/T3-07 记录。
 
 > 数字随测试补充会变化；以 CI 和本地命令输出为准。
@@ -53,6 +54,8 @@ E2E 启动方式见 [helpers.ts](../tests/e2e/helpers.ts)：
 | 网络离线与安全                                                        | `network-security.spec.ts`                                         | 渲染层 fetch 外网被拒绝；权限拒绝、CSP 拦截 inline script、危险 popup/导航被阻断                                                |
 | 性能预算                                                              | `performance.spec.ts`                                              | 100,000 曲库 + 播放中滚动采样；记录引擎/Electron CPU、内存、帧间隔与 long task（阈值见测试与 [Performance.md](Performance.md)） |
 | 性能与长稳基准（独立配置）                                            | `tests/benchmark/benchmark.spec.ts`、`soak.spec.ts`                | 打包产物启动/内存/CPU/搜索/滚动/扫描采样；8 小时循环播放与内存增长检查；原始数据与复现命令见 [Performance.md](Performance.md)   |
+| 文件拖放、拖放高亮与落下播放                                          | `file-drop.spec.ts`                                                | 通过 CDP 发送真实文件路径；验证拖入高亮出现/消失，drop 后进入播放                                                               |
+| 1 万条播放列表虚拟化、搜索与手动拖拽                                  | `playlist-scale.spec.ts`                                           | `seedPlaylist(10000)`；验证只渲染可见行、滚动到底、搜索命中与手动排序拖拽                                                       |
 
 ### 失败产物与 trace
 
@@ -82,9 +85,14 @@ pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
 6. 运行 `pnpm build`、`electron-builder --dir --linux` 和 `xvfb-run -a pnpm exec playwright test`。
 7. 构建失败或 E2E 失败时，Playwright 的 `test-results/` 作为 artifact 上传。
 
-性能基准/长稳测试不加入 PR 质量门，以免耗时与硬件波动阻塞合并；由 T3-04 归档、发布前按 [Performance.md](Performance.md) 复测。Windows/macOS 的构建与手工验收在 T3-07、T3-09 覆盖；本测试计划主要覆盖 Linux CI 与当前 macOS 开发环境。
+性能基准/长稳测试不加入 PR 质量门，以免耗时与硬件波动阻塞合并；由 T3-04 归档、发布前按 [Performance.md](Performance.md) 复测。
 
-Windows 安装器/便携包的独立验证由 `.github/workflows/windows-installer.yml` 执行：在 `windows-latest` 上打包 stub 引擎应用、运行 `scripts/validate-windows-installer.ps1`，覆盖静默安装/升级/卸载、文件关联、开机启动、便携模式不写注册表与 `--hidden` 启动。该工作流用 `workflow_dispatch` 手动触发，或用包含相关路径的 PR 合并后由 main 触发。
+### 平台打包验证
+
+- `.github/workflows/windows-installer.yml` 在 `windows-latest` 上打包 stub 引擎应用并运行 `scripts/validate-windows-installer.ps1`，覆盖静默安装/升级/卸载、文件关联、开机启动、便携模式不写注册表与 `--hidden` 启动；日志报告作为 artifact 上传。
+- `.github/workflows/linux-package-smoke.yml` 为手动工作流：下载指定 `release.yml` dry-run 的 `biuplayer-linux-x64` artifact 后，在 Ubuntu 20.04/22.04/24.04、Debian 11 容器中安装并启动 deb，在 Fedora 40 中安装并启动 rpm，并在 Ubuntu 22.04 中运行 AppImage（解包模式）。
+- `.github/workflows/release.yml` 的 `workflow_dispatch` 用于构建三平台 dry-run（release job 在非 tag 时跳过）；推送 `v*` tag 时额外生成校验和、attestation 与 draft Release。
+- macOS 打包与启动、真实音频设备、显示与缩放、Windows 10 实机、三平台 RC 人工清单见 T3-09 与 `docs/Acceptance-0.1.0.md`；其余 CI 覆盖见 `docs/SecurityAudit.md`。
 
 ### 分支保护
 
@@ -92,8 +100,7 @@ Windows 安装器/便携包的独立验证由 `.github/workflows/windows-install
 
 - 必需状态检查：`quality`（对应 `.github/workflows/ci.yml` 的 `quality` job）。
 - 合并前必需检查必须为绿色（strict）；只允许通过 Pull Request 合并，当前要求 0 个审批、review conversation 必须解决、新提交后驳回旧审批。
-- 禁止直接 push、force push 与删除受保护分支。
-- 当前 `enforce_admins=false`，管理员可通过；若要求管理员同样受检查约束，需在分支保护中开启 “Do not allow bypassing the above settings”。
+- 禁止直接 push、force push 与删除受保护分支；`enforce_admins=true`，管理员同样受必需检查约束。
 - 仓库文件只能声明工作流，无法自动写入 GitHub 的分支保护设置；当前配置由管理员通过 GitHub API 设置。工作流名称或 job 名变化时必须同步更新必需检查。
 
 本地等价检查可通过以下命令串行执行（不替代实际 PR/CI 运行）：

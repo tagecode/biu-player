@@ -50,7 +50,11 @@ git push origin v0.1.0
 gh workflow run release.yml --repo tagecode/biu-player --ref <branch-or-commit>
 ```
 
-手动触发只执行四个构建作业并保留平台 artifact；`release` 汇总作业只在 tag 触发时运行。演练通过后再在已通过验收的提交上打 tag。Windows 安装器/便携包的专项验证由 `.github/workflows/windows-installer.yml` 执行，验证结果应记入 T3-09 验收记录。
+手动触发只执行四个构建作业并保留平台 artifact；`release` 汇总作业只在 tag 触发时运行。演练通过后再在已通过验收的提交上打 tag。Windows 安装器/便携包的专项验证由 `.github/workflows/windows-installer.yml` 执行，验证结果应记入 T3-09 验收记录；Linux 的 deb/rpm/AppImage 冒烟由 `.github/workflows/linux-package-smoke.yml` 执行，使用 dry-run 的 run ID：
+
+```bash
+gh workflow run linux-package-smoke.yml --repo tagecode/biu-player --ref main -f run_id=<release-workflow-run-id>
+```
 
 构建矩阵与产物名单：
 
