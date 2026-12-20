@@ -8,7 +8,7 @@ import type {
   PlaylistSummary
 } from '@shared/playlist'
 
-const PAGE_SIZE = 200
+const PAGE_SIZE = 10000
 
 interface RemovedSnapshot {
   playlistId: number
@@ -296,7 +296,6 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
     })
     try {
       await window.biu.playlist.moveItem(playlistId, itemId, target)
-      await get().loadItems(true)
     } catch (error) {
       await get().loadItems(true)
       set({ error: messageOf(error) })

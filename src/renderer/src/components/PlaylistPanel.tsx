@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent as ReactDragEvent } from 'react'
+import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
 import {
   AlertTriangle,
   ArrowDown,
@@ -25,8 +25,11 @@ import AddTracksDialog from './AddTracksDialog'
 import ConfirmDialog from './ConfirmDialog'
 import PlaylistNameDialog, { type PlaylistNameDialogMode } from './PlaylistNameDialog'
 import TrackContextMenu from './TrackContextMenu'
+import VirtualList from './VirtualList'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
+
+const PLAYLIST_ROW_HEIGHT = 64
 
 const SORT_OPTIONS: Array<{ value: PlaylistSortField; labelKey: TranslationKey }> = [
   { value: 'manual', labelKey: 'playlist.sortManual' },
@@ -89,6 +92,7 @@ export default function PlaylistPanel(): React.JSX.Element | null {
     itemId: number
     position: 'before' | 'after'
   } | null>(null)
+  const listScrollerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -100,6 +104,10 @@ export default function PlaylistPanel(): React.JSX.Element | null {
     }, 220)
     return () => window.clearTimeout(timer)
   }, [clearSelection, search, searchInput, setSearch])
+
+  useEffect(() => {
+    listScrollerRef.current?.scrollTo({ top: 0 })
+  }, [activePlaylist?.id, search, sortBy, sortDirection])
 
   const selectedCount = selectedIds.size
   const allLoadedSelected = items.length > 0 && items.every((item) => selectedIds.has(item.itemId))
@@ -460,7 +468,10 @@ export default function PlaylistPanel(): React.JSX.Element | null {
           </div>
         ) : null}
 
-        <div className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-[4px] border border-line/70">
+        <div
+          ref={listScrollerRef}
+          className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-[4px] border border-line/70"
+        >
           {loading && items.length === 0 ? (
             <div
               className="flex h-full min-h-[240px] items-center justify-center text-muted/60"
@@ -494,21 +505,18 @@ export default function PlaylistPanel(): React.JSX.Element | null {
               ) : null}
             </div>
           ) : (
-            <div
-              className="divide-y divide-line/50"
-              role="list"
-              aria-label={t('playlist.trackListLabel')}
-            >
-              {items.map((item) => {
+            <VirtualList
+              itemCount={items.length}
+              rowHeight={PLAYLIST_ROW_HEIGHT}
+              scrollRef={listScrollerRef}
+              renderRow={(index) => {
+                const item = items[index]
+                if (!item) return null
                 const selected = selectedIds.has(item.itemId)
                 const isDragging = draggingId === item.itemId
                 const drop = dropTarget?.itemId === item.itemId ? dropTarget.position : null
                 return (
-                  <TrackContextMenu
-                    key={item.itemId}
-                    trackId={item.track.id}
-                    disabled={item.track.missing}
-                  >
+                  <TrackContextMenu trackId={item.track.id} disabled={item.track.missing}>
                     <div
                       role="listitem"
                       draggable={canDrag}
@@ -522,7 +530,7 @@ export default function PlaylistPanel(): React.JSX.Element | null {
                       title={canDrag ? t('playlist.dragHint') : undefined}
                       data-testid={`playlist-item-${item.itemId}`}
                       className={cn(
-                        'group relative flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-hover/60',
+                        'group relative flex h-full items-center gap-3 border-b border-line/50 px-3 py-2.5 transition-colors hover:bg-hover/60',
                         selected && 'bg-active/70',
                         isDragging && 'opacity-40',
                         item.track.missing && 'opacity-55'
@@ -587,8 +595,11 @@ export default function PlaylistPanel(): React.JSX.Element | null {
                     </div>
                   </TrackContextMenu>
                 )
-              })}
-            </div>
+              }}
+              role="list"
+              ariaLabel={t('playlist.trackListLabel')}
+              testId="playlist-items"
+            />
           )}
         </div>
 

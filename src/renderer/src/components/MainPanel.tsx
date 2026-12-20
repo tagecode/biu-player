@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowDown,
@@ -24,7 +24,7 @@ import TrackList from './TrackList'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 
-const PAGE_SIZE = 200
+const PAGE_SIZE = 500
 
 const SORT_OPTIONS: Array<{ value: TrackSortField; labelKey: TranslationKey }> = [
   { value: 'title', labelKey: 'library.sortTitle' },
@@ -80,14 +80,16 @@ export default function MainPanel(): React.JSX.Element {
     group: LibraryGroup
   } | null>(null)
   const [groups, setGroups] = useState<LibraryGroup[]>([])
-  const [tracks, setTracks] = useState<Track[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(false)
-  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sortField, setSortField] = useState<TrackSortField>('title')
   const [sortDirection, setSortDirection] = useState<SortDirection>('asc')
+  const [, setPageVersion] = useState(0)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const pagesRef = useRef(new Map<number, Track[]>())
+  const inFlightRef = useRef(new Set<number>())
+  const loadGenerationRef = useRef(0)
 
   const group = groupState && view !== 'songs' && groupState.view === view ? groupState.group : null
   const groupView: LibraryGroupView | null = view === 'songs' ? null : (view as LibraryGroupView)
@@ -100,17 +102,64 @@ export default function MainPanel(): React.JSX.Element {
 
   useEffect(() => {
     scrollerRef.current?.scrollTo({ top: 0 })
-  }, [view, group, search])
+  }, [view, group, search, sortField, sortDirection])
+
+  const getTrackAt = (index: number): Track | undefined =>
+    pagesRef.current.get(Math.floor(index / PAGE_SIZE))?.[index % PAGE_SIZE]
+
+  const handleRangeChange = useCallback(
+    (start: number, end: number): void => {
+      if (!showTracks || total === 0 || end <= start) return
+
+      const firstPage = Math.floor(start / PAGE_SIZE)
+      const lastPage = Math.floor((end - 1) / PAGE_SIZE)
+
+      for (const page of [...pagesRef.current.keys()]) {
+        if (page < firstPage - 1 || page > lastPage + 1) pagesRef.current.delete(page)
+      }
+
+      const generation = loadGenerationRef.current
+      for (let page = firstPage; page <= lastPage; page += 1) {
+        if (pagesRef.current.has(page) || inFlightRef.current.has(page)) continue
+        inFlightRef.current.add(page)
+        void window.biu.library
+          .queryTracks({
+            search,
+            filter: group?.filter,
+            sortBy: sortField,
+            sortDirection,
+            limit: PAGE_SIZE,
+            offset: page * PAGE_SIZE
+          })
+          .then((result) => {
+            if (loadGenerationRef.current !== generation) return
+            inFlightRef.current.delete(page)
+            pagesRef.current.set(page, result.items)
+            setTotal(result.total)
+            setPageVersion((version) => version + 1)
+          })
+          .catch((loadError: unknown) => {
+            if (loadGenerationRef.current !== generation) return
+            inFlightRef.current.delete(page)
+            setError(errorMessage(loadError))
+          })
+      }
+    },
+    [group, search, showTracks, sortDirection, sortField, total]
+  )
 
   useEffect(() => {
     let cancelled = false
+    const generation = ++loadGenerationRef.current
+    inFlightRef.current.clear()
+    pagesRef.current.clear()
 
     const load = async (): Promise<void> => {
-      setLoading(true)
+      setPageVersion((version) => version + 1)
       setError(null)
+      setLoading(true)
       try {
         if (showTracks) {
-          setTracks([])
           setTotal(0)
           const result = await window.biu.library.queryTracks({
             search,
@@ -120,25 +169,29 @@ export default function MainPanel(): React.JSX.Element {
             limit: PAGE_SIZE,
             offset: 0
           })
-          if (cancelled) return
-          setTracks(result.items)
+          if (cancelled || loadGenerationRef.current !== generation) return
+          pagesRef.current.set(0, result.items)
           setTotal(result.total)
+          setPageVersion((version) => version + 1)
         } else if (groupView) {
           setGroups([])
           const nextGroups = await window.biu.library.getGroups(groupView, search)
-          if (cancelled) return
+          if (cancelled || loadGenerationRef.current !== generation) return
           setGroups(nextGroups)
         }
       } catch (loadError) {
-        if (!cancelled) setError(errorMessage(loadError))
+        if (!cancelled && loadGenerationRef.current === generation) {
+          setError(errorMessage(loadError))
+        }
       } finally {
-        if (!cancelled) setLoading(false)
+        if (!cancelled && loadGenerationRef.current === generation) setLoading(false)
       }
     }
 
     void load()
     return () => {
       cancelled = true
+      loadGenerationRef.current += 1
     }
   }, [group, groupView, revision, search, showTracks, sortDirection, sortField])
 
@@ -163,28 +216,6 @@ export default function MainPanel(): React.JSX.Element {
     })
   }
 
-  const loadMore = async (): Promise<void> => {
-    if (loadingMore || loading) return
-    setLoadingMore(true)
-    setError(null)
-    try {
-      const result = await window.biu.library.queryTracks({
-        search,
-        filter: group?.filter,
-        sortBy: sortField,
-        sortDirection,
-        limit: PAGE_SIZE,
-        offset: tracks.length
-      })
-      setTracks((current) => [...current, ...result.items])
-      setTotal(result.total)
-    } catch (loadError) {
-      setError(errorMessage(loadError))
-    } finally {
-      setLoadingMore(false)
-    }
-  }
-
   const title = group
     ? view === 'years' && group.filter.year === null
       ? t('library.unknownYear')
@@ -197,10 +228,7 @@ export default function MainPanel(): React.JSX.Element {
   const hasTracks = summary.tracks > 0
   const emptyLibrary = !hasTracks
   const noResults =
-    hasTracks &&
-    !loading &&
-    !emptyLibrary &&
-    (showTracks ? tracks.length === 0 : groups.length === 0)
+    hasTracks && !loading && !emptyLibrary && (showTracks ? total === 0 : groups.length === 0)
   const hasSearch = search.length > 0
 
   return (
@@ -212,6 +240,7 @@ export default function MainPanel(): React.JSX.Element {
 
       <div
         ref={scrollerRef}
+        data-testid="main-scroll"
         className="relative flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-6 md:px-8 md:py-7"
       >
         <header className="flex shrink-0 flex-wrap items-start justify-between gap-5">
@@ -349,7 +378,7 @@ export default function MainPanel(): React.JSX.Element {
               </div>
             </div>
 
-            {loading && tracks.length === 0 ? (
+            {loading && total === 0 ? (
               <div className="mt-10 flex justify-center py-10 text-muted/60">
                 <LoaderCircle className="h-5 w-5 animate-spin" />
               </div>
@@ -359,30 +388,13 @@ export default function MainPanel(): React.JSX.Element {
                 description={t('library.noResultsDescription')}
               />
             ) : (
-              <>
-                <TrackList tracks={tracks} onPlay={handlePlay} />
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line/60 px-3 pt-3">
-                  <p className="text-[10px] text-muted/70">
-                    {t('library.showing', { shown: tracks.length, total })}
-                  </p>
-                  {tracks.length < total ? (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void loadMore()}
-                      disabled={loadingMore}
-                      data-testid="load-more-tracks"
-                    >
-                      {loadingMore ? (
-                        <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      )}
-                      {t('library.loadMore')}
-                    </Button>
-                  ) : null}
-                </div>
-              </>
+              <TrackList
+                total={total}
+                getTrack={getTrackAt}
+                scrollRef={scrollerRef}
+                onPlay={handlePlay}
+                onRangeChange={handleRangeChange}
+              />
             )}
           </>
         ) : (

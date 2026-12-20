@@ -1,6 +1,8 @@
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test'
 import type { ScanProgress } from '../../src/shared/library'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import Database from 'better-sqlite3'
+import { MIGRATIONS } from '../../src/main/services/database'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -43,6 +45,64 @@ export async function launchApp(userDataDir: string): Promise<RunningApp> {
 
 export function removeUserDataDir(userDataDir: string): void {
   rmSync(userDataDir, { recursive: true, force: true })
+}
+
+export function seedLibrary(userDataDir: string, count: number): void {
+  const database = new Database(join(userDataDir, 'library.db'))
+  try {
+    database.pragma('foreign_keys = ON')
+    database.exec(MIGRATIONS[0].sql)
+    database.pragma('user_version = 1')
+
+    const now = Date.now()
+    const directory = database
+      .prepare('INSERT INTO directories (path, added_at, last_scanned_at) VALUES (?, ?, ?)')
+      .run('/e2e/library', now, now)
+    const directoryId = Number(directory.lastInsertRowid)
+    const insertTrack = database.prepare(`
+      INSERT INTO tracks (
+        path, directory_id, filename, title, artist, album, album_artist, genre,
+        year, track_no, disc_no, duration_ms, format, sample_rate, bit_depth,
+        channels, bitrate, file_size, mtime_ms, added_at, updated_at,
+        search_text, pinyin, pinyin_initials
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `)
+    const insertAll = database.transaction((total: number) => {
+      for (let index = 1; index <= total; index += 1) {
+        const padded = String(index).padStart(6, '0')
+        const title = `Track ${padded}`
+        insertTrack.run(
+          `/e2e/library/track-${padded}.mp3`,
+          directoryId,
+          `track-${padded}.mp3`,
+          title,
+          'E2E Artist',
+          'E2E Album',
+          'E2E Album Artist',
+          'Electronic',
+          2024,
+          ((index - 1) % 99) + 1,
+          1,
+          180_000,
+          'mp3',
+          44_100,
+          16,
+          2,
+          320_000,
+          1024,
+          now,
+          now,
+          now,
+          title.toLowerCase(),
+          '',
+          ''
+        )
+      }
+    })
+    insertAll(count)
+  } finally {
+    database.close()
+  }
 }
 
 export function writeSineWav(path: string, seconds = 2, sampleRate = 44100, channels = 2): void {

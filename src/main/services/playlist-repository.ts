@@ -253,7 +253,7 @@ export class PlaylistRepository {
     const sortDirection = query.sortDirection === 'desc' ? 'desc' : 'asc'
     const direction = sortBy === 'manual' ? 'ASC' : sortDirection === 'desc' ? 'DESC' : 'ASC'
     const orderColumn = sortBy === 'manual' ? 'pi.sort_order' : SORT_COLUMNS[sortBy]
-    const limit = Math.min(5000, Math.max(1, Math.floor(query.limit ?? 200)))
+    const limit = Math.min(100000, Math.max(1, Math.floor(query.limit ?? 200)))
     const offset = Math.max(0, Math.floor(query.offset ?? 0))
     const whereSql = `WHERE ${where.join(' AND ')}`
 

@@ -208,7 +208,7 @@ function parsePlaylistQuery(value: unknown): PlaylistQuery {
       typeof value.limit !== 'number' ||
       !Number.isInteger(value.limit) ||
       value.limit < 1 ||
-      value.limit > 5000
+      value.limit > 100000
     ) {
       throw new Error('Invalid limit')
     }
