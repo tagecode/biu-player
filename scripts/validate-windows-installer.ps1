@@ -83,20 +83,54 @@ function Get-RegValueNames {
   return @((Get-Item -LiteralPath $Path).GetValueNames())
 }
 
+function Split-RegistryPath {
+  param([Parameter(Mandatory = $true)][string]$Path)
+
+  if ($Path -match '^HKCU:\\(.+)$') {
+    return @{
+      Hive = [Microsoft.Win32.Registry]::CurrentUser
+      SubKey = $Matches[1]
+    }
+  }
+  if ($Path -match '^HKLM:\\(.+)$') {
+    return @{
+      Hive = [Microsoft.Win32.Registry]::LocalMachine
+      SubKey = $Matches[1]
+    }
+  }
+  throw "Unsupported registry path: $Path"
+}
+
+function Open-WritableRegKey {
+  param([Parameter(Mandatory = $true)][string]$Path)
+
+  $parts = Split-RegistryPath $Path
+  return $parts.Hive.CreateSubKey($parts.SubKey)
+}
+
+function Open-ExistingWritableRegKey {
+  param([Parameter(Mandatory = $true)][string]$Path)
+
+  $parts = Split-RegistryPath $Path
+  return $parts.Hive.OpenSubKey($parts.SubKey, $true)
+}
+
 function Remove-RegValue {
   param(
     [Parameter(Mandatory = $true)][string]$Path,
     [Parameter(Mandatory = $true)][string]$Name
   )
 
-  if (-not (Test-Path -LiteralPath $Path)) {
+  $key = Open-ExistingWritableRegKey $Path
+  if ($null -eq $key) {
     return
   }
-  $key = Get-Item -LiteralPath $Path
   try {
     $key.DeleteValue($Name, $false)
   } catch {
     Write-Host "Ignored registry delete failure for $Path : $Name"
+  } finally {
+    $key.Close()
   }
 }
 
@@ -106,24 +140,27 @@ function Set-RegDefault {
     [Parameter(Mandatory = $true)][AllowEmptyString()][string]$Value
   )
 
-  if (-not (Test-Path -LiteralPath $Path)) {
-    New-Item -Path $Path -Force | Out-Null
+  $key = Open-WritableRegKey $Path
+  try {
+    $key.SetValue('', $Value, [Microsoft.Win32.RegistryValueKind]::String)
+  } finally {
+    $key.Close()
   }
-  $key = Get-Item -LiteralPath $Path
-  $key.SetValue('', $Value, [Microsoft.Win32.RegistryValueKind]::String)
 }
 
 function Remove-RegDefault {
   param([Parameter(Mandatory = $true)][string]$Path)
 
-  if (-not (Test-Path -LiteralPath $Path)) {
+  $key = Open-ExistingWritableRegKey $Path
+  if ($null -eq $key) {
     return
   }
-  $key = Get-Item -LiteralPath $Path
   try {
     $key.DeleteValue('', $false)
   } catch {
     Write-Host "Ignored default-value delete failure for $Path"
+  } finally {
+    $key.Close()
   }
 }
 
