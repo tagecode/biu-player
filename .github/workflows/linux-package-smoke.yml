@@ -1,0 +1,53 @@
+name: Linux package smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Release dry-run workflow run ID containing biuplayer-linux-x64
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  smoke:
+    name: Smoke ${{ matrix.name }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 22.04 (deb + AppImage)
+            image: ubuntu:22.04
+            flavor: deb
+            appimage: true
+          - name: Ubuntu 24.04 (deb)
+            image: ubuntu:24.04
+            flavor: deb
+            appimage: false
+          - name: Ubuntu 20.04 (deb)
+            image: ubuntu:20.04
+            flavor: deb
+            appimage: false
+          - name: Debian 11 (deb)
+            image: debian:11
+            flavor: deb
+            appimage: false
+          - name: Fedora 40 (rpm)
+            image: fedora:40
+            flavor: rpm
+            appimage: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Linux artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "${{ inputs.run_id }}" -n biuplayer-linux-x64 -D dist
+
+      - name: Install and launch the package
+        run: bash scripts/smoke-linux-package.sh "${{ matrix.image }}" "${{ matrix.flavor }}" "${{ matrix.appimage }}"
