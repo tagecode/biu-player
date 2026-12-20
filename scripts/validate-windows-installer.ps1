@@ -347,15 +347,41 @@ function Invoke-BiuUninstall {
     }
   } catch {
     $remainingRecords = @(Get-InstallRecords)
-    Write-Host "Uninstall cleanup timed out: records=$($remainingRecords.Count); installDirExists=$(Test-Path -LiteralPath $InstallDir)"
+    $installDirExists = Test-Path -LiteralPath $InstallDir
+    Write-Host "Uninstall cleanup timed out: records=$($remainingRecords.Count); installDirExists=$installDirExists"
     foreach ($remainingRecord in $remainingRecords) {
       Write-Host "  record: hive=$($remainingRecord.Hive) key=$($remainingRecord.RegistryKey) dir=$($remainingRecord.InstallDir)"
     }
-    $candidates = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-      $_.ExecutablePath -like (Join-Path $InstallDir '*') -or $_.Name -like 'Uninstall*.exe' -or $_.Name -like 'Au_*.exe'
+    if ($installDirExists) {
+      $remainingFiles = @(Get-ChildItem -LiteralPath $InstallDir -Force -Recurse -File -ErrorAction SilentlyContinue)
+      $remainingDirectories = @(Get-ChildItem -LiteralPath $InstallDir -Force -Recurse -Directory -ErrorAction SilentlyContinue)
+      Write-Host "  install dir contents: files=$($remainingFiles.Count); directories=$($remainingDirectories.Count)"
+      $remainingFiles | Sort-Object FullName | Select-Object -First 80 | ForEach-Object {
+        Write-Host "    file: $($_.FullName) attributes=$($_.Attributes) size=$($_.Length)"
+      }
+      $remainingDirectories | Sort-Object FullName | Select-Object -First 80 | ForEach-Object {
+        Write-Host "    directory: $($_.FullName) attributes=$($_.Attributes)"
+      }
+    }
+    $allProcesses = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+    $candidates = @($allProcesses | Where-Object {
+      $_.Name -like 'biu-player*' -or
+      $_.Name -like 'Uninstall*.exe' -or
+      $_.Name -like 'Au_*.exe' -or
+      ($_.ExecutablePath -and $_.ExecutablePath -like (Join-Path $InstallDir '*')) -or
+      ($_.CommandLine -and $_.CommandLine -match 'biu-player|BiuPlayer')
     })
+    Write-Host "  matching processes: $($candidates.Count)"
     foreach ($candidate in $candidates) {
-      Write-Host "  process: $($candidate.Name) pid=$($candidate.ProcessId) path=$($candidate.ExecutablePath)"
+      Write-Host "  process: $($candidate.Name) pid=$($candidate.ProcessId) path=$($candidate.ExecutablePath) command=$($candidate.CommandLine)"
+    }
+    if ($installDirExists) {
+      try {
+        Remove-Item -LiteralPath $InstallDir -Recurse -Force -ErrorAction Stop
+        Write-Host '  diagnostic removal probe: succeeded (no file lock)'
+      } catch {
+        Write-Host "  diagnostic removal probe: failed: $($_.Exception.Message)"
+      }
     }
     throw
   }
