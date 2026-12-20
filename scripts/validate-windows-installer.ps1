@@ -340,11 +340,24 @@ function Invoke-BiuUninstall {
   $uninstaller = Get-UninstallerPath $InstallDir
   Write-Host "Running uninstaller: $uninstaller /S /currentuser"
   $process = Start-Process -FilePath $uninstaller -ArgumentList @('/S', '/currentuser') -Wait -PassThru
-  if ($process.ExitCode -ne 0) {
-    Write-Host "Uninstaller returned exit code $($process.ExitCode); still waiting for cleanup"
-  }
-  Wait-Until -Description 'uninstall cleanup' -TimeoutSeconds 120 -Condition {
-    @(Get-InstallRecords).Count -eq 0 -and -not (Test-Path -LiteralPath $InstallDir)
+  Write-Host "Uninstaller exited with code $($process.ExitCode)"
+  try {
+    Wait-Until -Description 'uninstall cleanup' -TimeoutSeconds 120 -Condition {
+      @(Get-InstallRecords).Count -eq 0 -and -not (Test-Path -LiteralPath $InstallDir)
+    }
+  } catch {
+    $remainingRecords = @(Get-InstallRecords)
+    Write-Host "Uninstall cleanup timed out: records=$($remainingRecords.Count); installDirExists=$(Test-Path -LiteralPath $InstallDir)"
+    foreach ($remainingRecord in $remainingRecords) {
+      Write-Host "  record: hive=$($remainingRecord.Hive) key=$($remainingRecord.RegistryKey) dir=$($remainingRecord.InstallDir)"
+    }
+    $candidates = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+      $_.ExecutablePath -like (Join-Path $InstallDir '*') -or $_.Name -like 'Uninstall*.exe' -or $_.Name -like 'Au_*.exe'
+    })
+    foreach ($candidate in $candidates) {
+      Write-Host "  process: $($candidate.Name) pid=$($candidate.ProcessId) path=$($candidate.ExecutablePath)"
+    }
+    throw
   }
 }
 
