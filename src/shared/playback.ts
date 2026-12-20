@@ -19,6 +19,14 @@ export interface PlaybackState {
   mode: PlaybackMode
   queueLength: number
   queueIndex: number
+  upNextLength: number
   error: PlaybackErrorInfo | null
   output: EngineOutput | null
+}
+
+export type QueuePlacement = 'next' | 'end'
+
+export interface PlaybackQueue {
+  current: Track | null
+  upNext: Track[]
 }

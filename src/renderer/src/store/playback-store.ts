@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import type { PlaybackMode } from '@shared/types'
 import type { TrackQuery } from '@shared/library'
-import type { PlaybackState } from '@shared/playback'
+import type { PlaybackQueue, PlaybackState, QueuePlacement } from '@shared/playback'
+import type { PlaylistTrackQuery } from '@shared/playlist'
 import type { EngineDeviceChanged, EngineDeviceList } from '@shared/engine'
 
 const INITIAL_STATE: PlaybackState = {
@@ -14,16 +15,34 @@ const INITIAL_STATE: PlaybackState = {
   mode: 'sequence',
   queueLength: 0,
   queueIndex: -1,
+  upNextLength: 0,
   error: null,
   output: null
+}
+
+const INITIAL_QUEUE: PlaybackQueue = {
+  current: null,
+  upNext: []
 }
 
 interface PlaybackStore extends PlaybackState {
   initialized: boolean
   devices: EngineDeviceList | null
   deviceEvent: EngineDeviceChanged | null
+  queue: PlaybackQueue
   init: () => Promise<void>
+  refreshQueue: () => Promise<void>
   playTrack: (trackId: number, query?: TrackQuery) => Promise<void>
+  playPlaylistTrack: (
+    playlistId: number,
+    trackId: number,
+    query?: PlaylistTrackQuery
+  ) => Promise<void>
+  enqueue: (trackIds: number[], placement: QueuePlacement) => Promise<void>
+  playQueueItem: (index: number) => Promise<void>
+  removeQueueItem: (index: number) => Promise<void>
+  moveQueueItem: (fromIndex: number, toIndex: number) => Promise<void>
+  clearQueue: () => Promise<void>
   play: () => Promise<void>
   pause: () => Promise<void>
   stop: () => Promise<void>
@@ -46,6 +65,7 @@ export const usePlaybackStore = create<PlaybackStore>((set) => ({
   initialized: false,
   devices: null,
   deviceEvent: null,
+  queue: INITIAL_QUEUE,
 
   init: async () => {
     if (usePlaybackStore.getState().initialized) return
@@ -53,12 +73,22 @@ export const usePlaybackStore = create<PlaybackStore>((set) => ({
 
     initPromise = (async () => {
       const api = window.biu
-      const state = await api.playback.getState()
-      set({ ...state })
+      const [state, queue] = await Promise.all([api.playback.getState(), api.playback.getQueue()])
+      set({ ...state, queue })
       if (!listenersAttached) {
         listenersAttached = true
         api.playback.onStateChanged((next) => {
+          const previous = usePlaybackStore.getState()
           set({ ...next })
+          if (
+            next.upNextLength !== previous.upNextLength ||
+            next.track?.id !== previous.track?.id
+          ) {
+            void usePlaybackStore
+              .getState()
+              .refreshQueue()
+              .catch((error: unknown) => console.error('Failed to refresh playback queue', error))
+          }
         })
         api.playback.onDeviceChanged((event) => {
           set({ deviceEvent: event })
@@ -77,9 +107,49 @@ export const usePlaybackStore = create<PlaybackStore>((set) => ({
     return initPromise
   },
 
+  refreshQueue: async () => {
+    const queue = await window.biu.playback.getQueue()
+    set({ queue })
+  },
+
   playTrack: async (trackId, query) => {
     const state = await window.biu.playback.playTrack(trackId, query)
     set({ ...state })
+  },
+
+  playPlaylistTrack: async (playlistId, trackId, query) => {
+    const state = await window.biu.playback.playPlaylistTrack(playlistId, trackId, query)
+    set({ ...state })
+  },
+
+  enqueue: async (trackIds, placement) => {
+    const state = await window.biu.playback.enqueue(trackIds, placement)
+    set({ ...state })
+    await usePlaybackStore.getState().refreshQueue()
+  },
+
+  playQueueItem: async (index) => {
+    const state = await window.biu.playback.playQueueItem(index)
+    set({ ...state })
+    await usePlaybackStore.getState().refreshQueue()
+  },
+
+  removeQueueItem: async (index) => {
+    const state = await window.biu.playback.removeQueueItem(index)
+    set({ ...state })
+    await usePlaybackStore.getState().refreshQueue()
+  },
+
+  moveQueueItem: async (fromIndex, toIndex) => {
+    const state = await window.biu.playback.moveQueueItem(fromIndex, toIndex)
+    set({ ...state })
+    await usePlaybackStore.getState().refreshQueue()
+  },
+
+  clearQueue: async () => {
+    const state = await window.biu.playback.clearQueue()
+    set({ ...state })
+    await usePlaybackStore.getState().refreshQueue()
   },
 
   play: async () => {

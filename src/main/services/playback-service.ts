@@ -1,5 +1,5 @@
 import log from 'electron-log/main'
-import type { PlaybackMode } from '@shared/types'
+import type { PlaybackMode, Track } from '@shared/types'
 import type { TrackQuery } from '@shared/library'
 import type {
   EngineDeviceChanged,
@@ -8,10 +8,18 @@ import type {
   EngineOutput,
   EngineOutputFormatChanged
 } from '@shared/engine'
-import type { PlaybackErrorInfo, PlaybackState } from '@shared/playback'
+import type {
+  PlaybackErrorInfo,
+  PlaybackQueue,
+  PlaybackState,
+  QueuePlacement
+} from '@shared/playback'
+import type { PlaylistTrackQuery } from '@shared/playlist'
 import type { ConfigStore } from './config-store'
 import { EngineClient, EngineRequestError, type EngineExitInfo } from './engine-client'
 import type { LibraryService } from './library-service'
+import type { PlaylistService } from './playlist-service'
+import type { QueueRepository } from './queue-repository'
 
 type StateListener = (state: PlaybackState) => void
 type DeviceListener = (event: EngineDeviceChanged) => void
@@ -53,6 +61,8 @@ export class PlaybackService {
   private state: PlaybackState
   private queue: number[] = []
   private queueIndex = -1
+  private upNext: number[] = []
+  private currentOrigin: 'base' | 'queue' | null = null
   private readonly failedTrackIds = new Set<number>()
   private playToken = 0
   private autoSkipBudget = AUTO_SKIP_LIMIT
@@ -63,6 +73,8 @@ export class PlaybackService {
   constructor(
     private readonly configStore: ConfigStore,
     private readonly library: LibraryService,
+    private readonly playlistService: PlaylistService,
+    private readonly queueRepository: QueueRepository,
     binaryPath: string,
     engineEnv?: NodeJS.ProcessEnv
   ) {
@@ -77,9 +89,16 @@ export class PlaybackService {
       mode: config.playback.mode,
       queueLength: 0,
       queueIndex: -1,
+      upNextLength: 0,
       error: null,
       output: null
     }
+    try {
+      this.upNext = this.filterAvailableTracks(queueRepository.load())
+    } catch (error) {
+      log.warn('Failed to restore the playback queue', error)
+    }
+    this.state.upNextLength = this.upNext.length
     this.engine = new EngineClient({
       binaryPath,
       env: engineEnv,
@@ -100,6 +119,16 @@ export class PlaybackService {
 
   getState(): PlaybackState {
     return { ...this.state }
+  }
+
+  getQueue(): PlaybackQueue {
+    const upNext = this.upNext
+      .map((trackId) => this.library.getTrack(trackId))
+      .filter((track): track is Track => track !== null)
+    return {
+      current: this.state.track,
+      upNext
+    }
   }
 
   onStateChanged(listener: StateListener): () => void {
@@ -128,17 +157,125 @@ export class PlaybackService {
     }
     this.queue = ids
     this.queueIndex = index
-    this.state.queueLength = ids.length
-    this.state.queueIndex = index
-    await this.playQueueIndex(index)
+    this.currentOrigin = 'base'
+    if (this.state.mode === 'shuffle') {
+      this.shuffleQueue()
+    } else {
+      this.syncQueueState()
+    }
+    await this.playQueueIndex(this.queueIndex)
+    return this.getState()
+  }
+
+  async playPlaylistTrack(
+    playlistId: number,
+    trackId: number,
+    query?: PlaylistTrackQuery
+  ): Promise<PlaybackState> {
+    this.failedTrackIds.clear()
+    this.autoSkipBudget = AUTO_SKIP_LIMIT
+    let ids: number[] = []
+    try {
+      ids = this.playlistService.getTrackIds(playlistId, query ?? {})
+    } catch (error) {
+      log.warn('Failed to build playlist playback queue', error)
+    }
+    let index = ids.indexOf(trackId)
+    if (index < 0) {
+      ids = [trackId]
+      index = 0
+    }
+    this.queue = ids
+    this.queueIndex = index
+    this.currentOrigin = 'base'
+    if (this.state.mode === 'shuffle') {
+      this.shuffleQueue()
+    } else {
+      this.syncQueueState()
+    }
+    await this.playQueueIndex(this.queueIndex)
+    return this.getState()
+  }
+
+  async enqueue(trackIds: number[], placement: QueuePlacement): Promise<PlaybackState> {
+    const ids = this.filterAvailableTracks(trackIds)
+    if (placement === 'next') {
+      this.upNext = [...ids, ...this.upNext]
+    } else {
+      this.upNext = [...this.upNext, ...ids]
+    }
+    this.persistQueue()
+    this.syncQueueState()
+    this.emitState()
+    return this.getState()
+  }
+
+  async playQueueItem(index: number): Promise<PlaybackState> {
+    if (!Number.isInteger(index) || index < 0 || index >= this.upNext.length) {
+      return this.getState()
+    }
+    const [trackId] = this.upNext.splice(index, 1)
+    if (trackId === undefined) {
+      return this.getState()
+    }
+    this.failedTrackIds.clear()
+    this.autoSkipBudget = AUTO_SKIP_LIMIT
+    this.persistQueue()
+    this.syncQueueState()
+    await this.startTrack(trackId, 'queue')
+    return this.getState()
+  }
+
+  async removeQueueItem(index: number): Promise<PlaybackState> {
+    if (!Number.isInteger(index) || index < 0 || index >= this.upNext.length) {
+      return this.getState()
+    }
+    this.upNext.splice(index, 1)
+    this.persistQueue()
+    this.syncQueueState()
+    this.emitState()
+    return this.getState()
+  }
+
+  async moveQueueItem(fromIndex: number, toIndex: number): Promise<PlaybackState> {
+    if (
+      !Number.isInteger(fromIndex) ||
+      !Number.isInteger(toIndex) ||
+      fromIndex < 0 ||
+      fromIndex >= this.upNext.length
+    ) {
+      return this.getState()
+    }
+    const [trackId] = this.upNext.splice(fromIndex, 1)
+    if (trackId === undefined) {
+      return this.getState()
+    }
+    const target = clamp(toIndex, 0, this.upNext.length)
+    this.upNext.splice(target, 0, trackId)
+    this.persistQueue()
+    this.syncQueueState()
+    this.emitState()
+    return this.getState()
+  }
+
+  async clearQueue(): Promise<PlaybackState> {
+    if (this.upNext.length === 0) {
+      return this.getState()
+    }
+    this.upNext = []
+    this.persistQueue()
+    this.syncQueueState()
+    this.emitState()
     return this.getState()
   }
 
   async play(): Promise<PlaybackState> {
-    if (this.queueIndex < 0 || !this.queue[this.queueIndex]) {
+    if (this.state.status === 'playing' || this.state.status === 'loading') {
       return this.getState()
     }
-    if (this.state.status === 'playing' || this.state.status === 'loading') {
+    const hasBaseTrack = this.queueIndex >= 0 && this.queue[this.queueIndex] !== undefined
+    const hasQueuedTrack = this.upNext.length > 0
+    if (!hasBaseTrack && !hasQueuedTrack) {
       return this.getState()
     }
     if (this.state.status === 'paused') {
@@ -148,7 +285,15 @@ export class PlaybackService {
       this.emitState()
       return this.getState()
     }
-    await this.playQueueIndex(this.queueIndex)
+    if (this.currentOrigin === 'queue' && this.state.track) {
+      await this.startTrack(this.state.track.id, 'queue')
+      return this.getState()
+    }
+    if (hasBaseTrack) {
+      await this.playQueueIndex(this.queueIndex)
+      return this.getState()
+    }
+    await this.playNextFromQueue()
     return this.getState()
   }
 
@@ -174,7 +319,11 @@ export class PlaybackService {
   }
 
   async next(): Promise<PlaybackState> {
-    if (this.queueIndex < 0) {
+    if (this.upNext.length > 0) {
+      await this.playNextFromQueue()
+      return this.getState()
+    }
+    if (this.queue.length === 0) {
       return this.getState()
     }
     const next = this.findPlayableIndex(this.queueIndex)
@@ -186,14 +335,17 @@ export class PlaybackService {
   }
 
   async previous(): Promise<PlaybackState> {
-    if (this.queueIndex < 0) {
+    if (!this.state.track) {
       return this.getState()
     }
     if (this.state.positionMs > 3000) {
       return this.seek(0)
     }
+    if (this.queue.length === 0) {
+      return this.seek(0)
+    }
     const wrap = this.state.mode === 'repeat-all' || this.state.mode === 'shuffle'
-    let previous = this.queueIndex - 1
+    let previous = (this.queueIndex < 0 ? 0 : this.queueIndex) - 1
     if (previous < 0) {
       if (!wrap) {
         return this.seek(0)
@@ -205,7 +357,7 @@ export class PlaybackService {
   }
 
   async seek(positionMs: number): Promise<PlaybackState> {
-    if (!this.state.track || this.queueIndex < 0) {
+    if (!this.state.track) {
       return this.getState()
     }
     const target = clamp(positionMs, 0, Math.max(this.state.durationMs, 0))
@@ -394,14 +546,14 @@ export class PlaybackService {
     if (this.state.status === 'loading') {
       return
     }
-    if (!this.state.track || this.queueIndex < 0) {
+    if (!this.state.track) {
       return
     }
     if (this.state.status === 'error') {
       return
     }
     log.warn(`Audio engine error (${info.code}): ${info.message}`)
-    this.handleTrackFailure(this.queueIndex, error)
+    this.handleTrackFailure(this.state.track.id, error)
   }
 
   private handleEngineExit(info: EngineExitInfo): void {
@@ -412,8 +564,7 @@ export class PlaybackService {
     }
     const reconnectable =
       (this.state.status === 'playing' || this.state.status === 'paused') &&
-      this.state.track !== null &&
-      this.queueIndex >= 0
+      this.state.track !== null
     if (reconnectable) {
       if (this.recovering) {
         return
@@ -483,7 +634,7 @@ export class PlaybackService {
       if (token !== this.playToken) {
         return
       }
-      this.handleTrackFailure(this.queueIndex, toPlaybackError(error))
+      this.handleTrackFailure(this.state.track?.id ?? -1, toPlaybackError(error))
     } finally {
       this.recovering = false
     }
@@ -517,9 +668,24 @@ export class PlaybackService {
     if (trackId === undefined) {
       return
     }
+    await this.startTrack(trackId, 'base', index)
+  }
+
+  private async startTrack(
+    trackId: number,
+    origin: 'base' | 'queue',
+    index?: number
+  ): Promise<void> {
+    const token = ++this.playToken
+    if (origin === 'base' && index !== undefined) {
+      this.queueIndex = index
+    }
+    this.currentOrigin = origin
+    this.syncQueueState()
+
     const track = this.library.getTrack(trackId)
     if (!track) {
-      this.handleTrackFailure(index, {
+      this.handleTrackFailure(trackId, {
         code: 'trackNotFound',
         message: 'The selected track is no longer in the library.',
         recoverable: false
@@ -527,8 +693,6 @@ export class PlaybackService {
       return
     }
 
-    const token = ++this.playToken
-    this.queueIndex = index
     this.state = {
       ...this.state,
       status: 'loading',
@@ -536,7 +700,8 @@ export class PlaybackService {
       positionMs: 0,
       durationMs: track.durationMs,
       queueLength: this.queue.length,
-      queueIndex: index,
+      queueIndex: this.queueIndex,
+      upNextLength: this.upNext.length,
       error: null
     }
     this.emitState()
@@ -563,12 +728,26 @@ export class PlaybackService {
       if (token !== this.playToken) {
         return
       }
-      this.handleTrackFailure(index, toPlaybackError(error))
+      this.handleTrackFailure(trackId, toPlaybackError(error))
     }
   }
 
+  private async playNextFromQueue(): Promise<void> {
+    const trackId = this.upNext.shift()
+    if (trackId === undefined) {
+      return
+    }
+    this.persistQueue()
+    this.syncQueueState()
+    await this.startTrack(trackId, 'queue')
+  }
+
   private async handleEnded(): Promise<void> {
-    if (this.shuttingDown || this.queueIndex < 0) {
+    if (this.shuttingDown || !this.state.track) {
+      return
+    }
+    if (this.upNext.length > 0) {
+      await this.playNextFromQueue()
       return
     }
     if (this.state.mode === 'repeat-one') {
@@ -590,9 +769,9 @@ export class PlaybackService {
     this.emitState()
   }
 
-  private handleTrackFailure(index: number, error: PlaybackErrorInfo): void {
-    const trackId = this.queue[index]
-    if (trackId === undefined) {
+  private handleTrackFailure(trackId: number, error: PlaybackErrorInfo): void {
+    if (trackId < 1) {
+      this.stopAfterFailure()
       return
     }
     if (this.failedTrackIds.has(trackId)) {
@@ -610,7 +789,12 @@ export class PlaybackService {
       this.stopAfterFailure()
       return
     }
-    const next = this.findPlayableIndex(index)
+    if (this.upNext.length > 0) {
+      this.autoSkipBudget -= 1
+      void this.playNextFromQueue()
+      return
+    }
+    const next = this.findPlayableIndex(this.queueIndex)
     if (next === null) {
       this.stopAfterFailure()
       return
@@ -628,10 +812,29 @@ export class PlaybackService {
   }
 
   private findPlayableIndex(fromIndex: number): number | null {
-    if (this.queue.length <= 1) {
+    if (this.queue.length === 0) {
       return null
     }
     const wrap = this.state.mode === 'repeat-all' || this.state.mode === 'shuffle'
+    if (this.queue.length === 1) {
+      const trackId = this.queue[0]
+      if (trackId === undefined || this.failedTrackIds.has(trackId)) {
+        return null
+      }
+      if (fromIndex < 0) {
+        return 0
+      }
+      return wrap ? 0 : null
+    }
+    if (fromIndex < 0) {
+      for (let index = 0; index < this.queue.length; index += 1) {
+        const trackId = this.queue[index]
+        if (trackId !== undefined && !this.failedTrackIds.has(trackId)) {
+          return index
+        }
+      }
+      return null
+    }
     for (let step = 1; step < this.queue.length; step += 1) {
       let index = fromIndex + step
       if (index >= this.queue.length) {
@@ -652,8 +855,9 @@ export class PlaybackService {
     if (this.queue.length <= 1) {
       return
     }
-    const currentId = this.queue[this.queueIndex]
-    const rest = this.queue.filter((_, index) => index !== this.queueIndex)
+    const hasCurrent = this.currentOrigin === 'base' && this.queueIndex >= 0
+    const currentId = hasCurrent ? this.queue[this.queueIndex] : undefined
+    const rest = this.queue.filter((_, index) => !(hasCurrent && index === this.queueIndex))
     for (let index = rest.length - 1; index > 0; index -= 1) {
       const swapIndex = Math.floor(Math.random() * (index + 1))
       const value = rest[index]
@@ -664,11 +868,35 @@ export class PlaybackService {
       rest[index] = other
       rest[swapIndex] = value
     }
-    const hasCurrent = currentId !== undefined && this.queueIndex >= 0
-    this.queue = hasCurrent ? [currentId, ...rest] : rest
-    this.queueIndex = hasCurrent ? 0 : -1
+    if (currentId !== undefined) {
+      this.queue = [currentId, ...rest]
+      this.queueIndex = 0
+    } else {
+      this.queue = rest
+      this.queueIndex = -1
+    }
+    this.syncQueueState()
+  }
+
+  private filterAvailableTracks(trackIds: number[]): number[] {
+    return trackIds.filter(
+      (trackId) =>
+        Number.isInteger(trackId) && trackId > 0 && this.library.getTrack(trackId) !== null
+    )
+  }
+
+  private persistQueue(): void {
+    try {
+      this.queueRepository.save(this.upNext)
+    } catch (error) {
+      log.warn('Failed to persist the playback queue', error)
+    }
+  }
+
+  private syncQueueState(): void {
     this.state.queueLength = this.queue.length
     this.state.queueIndex = this.queueIndex
+    this.state.upNextLength = this.upNext.length
   }
 
   private persistPlayback(patch: {

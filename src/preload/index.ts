@@ -11,8 +11,17 @@ import type {
   TrackListResult,
   TrackQuery
 } from '@shared/library'
-import type { PlaybackState } from '@shared/playback'
+import type { PlaybackQueue, PlaybackState, QueuePlacement } from '@shared/playback'
 import type { EngineDeviceChanged, EngineDeviceList } from '@shared/engine'
+import type {
+  PlaylistAddResult,
+  PlaylistItemOrder,
+  PlaylistQuery,
+  PlaylistRestoreItem,
+  PlaylistResult,
+  PlaylistSummary,
+  PlaylistTrackQuery
+} from '@shared/playlist'
 
 const api: BiuApi = {
   app: {
@@ -75,10 +84,58 @@ const api: BiuApi = {
       return () => ipcRenderer.removeListener(IPC.libraryChanged, handler)
     }
   },
+  playlist: {
+    list: () => ipcRenderer.invoke(IPC.playlistList) as Promise<PlaylistSummary[]>,
+    create: (name: string) =>
+      ipcRenderer.invoke(IPC.playlistCreate, name) as Promise<PlaylistSummary>,
+    rename: (id: number, name: string) =>
+      ipcRenderer.invoke(IPC.playlistRename, id, name) as Promise<PlaylistSummary>,
+    duplicate: (id: number, name: string) =>
+      ipcRenderer.invoke(IPC.playlistDuplicate, id, name) as Promise<PlaylistSummary>,
+    remove: (id: number) => ipcRenderer.invoke(IPC.playlistRemove, id) as Promise<void>,
+    reorder: (ids: number[]) =>
+      ipcRenderer.invoke(IPC.playlistReorder, ids) as Promise<PlaylistSummary[]>,
+    getItems: (query: PlaylistQuery) =>
+      ipcRenderer.invoke(IPC.playlistGetItems, query) as Promise<PlaylistResult>,
+    addTrackIds: (playlistId: number, trackIds: number[]) =>
+      ipcRenderer.invoke(IPC.playlistAddTracks, playlistId, trackIds) as Promise<PlaylistAddResult>,
+    removeItems: (playlistId: number, itemIds: number[]) =>
+      ipcRenderer.invoke(IPC.playlistRemoveItems, playlistId, itemIds) as Promise<
+        PlaylistRestoreItem[]
+      >,
+    restoreItems: (playlistId: number, items: PlaylistRestoreItem[]) =>
+      ipcRenderer.invoke(IPC.playlistRestoreItems, playlistId, items) as Promise<number>,
+    setItemOrder: (playlistId: number, orders: PlaylistItemOrder[]) =>
+      ipcRenderer.invoke(IPC.playlistSetItemOrder, playlistId, orders) as Promise<void>,
+    moveItem: (playlistId: number, itemId: number, toIndex: number) =>
+      ipcRenderer.invoke(IPC.playlistMoveItem, playlistId, itemId, toIndex) as Promise<void>,
+    onChanged: (listener: () => void) => {
+      const handler = (): void => listener()
+      ipcRenderer.on(IPC.playlistChanged, handler)
+      return () => ipcRenderer.removeListener(IPC.playlistChanged, handler)
+    }
+  },
   playback: {
     getState: () => ipcRenderer.invoke(IPC.playbackGetState) as Promise<PlaybackState>,
+    getQueue: () => ipcRenderer.invoke(IPC.playbackGetQueue) as Promise<PlaybackQueue>,
     playTrack: (trackId: number, query?: TrackQuery) =>
       ipcRenderer.invoke(IPC.playbackPlayTrack, trackId, query) as Promise<PlaybackState>,
+    playPlaylistTrack: (playlistId: number, trackId: number, query?: PlaylistTrackQuery) =>
+      ipcRenderer.invoke(
+        IPC.playbackPlayPlaylistTrack,
+        playlistId,
+        trackId,
+        query
+      ) as Promise<PlaybackState>,
+    enqueue: (trackIds: number[], placement: QueuePlacement) =>
+      ipcRenderer.invoke(IPC.playbackEnqueue, trackIds, placement) as Promise<PlaybackState>,
+    playQueueItem: (index: number) =>
+      ipcRenderer.invoke(IPC.playbackPlayQueueItem, index) as Promise<PlaybackState>,
+    removeQueueItem: (index: number) =>
+      ipcRenderer.invoke(IPC.playbackRemoveQueueItem, index) as Promise<PlaybackState>,
+    moveQueueItem: (fromIndex: number, toIndex: number) =>
+      ipcRenderer.invoke(IPC.playbackMoveQueueItem, fromIndex, toIndex) as Promise<PlaybackState>,
+    clearQueue: () => ipcRenderer.invoke(IPC.playbackClearQueue) as Promise<PlaybackState>,
     play: () => ipcRenderer.invoke(IPC.playbackPlay) as Promise<PlaybackState>,
     pause: () => ipcRenderer.invoke(IPC.playbackPause) as Promise<PlaybackState>,
     stop: () => ipcRenderer.invoke(IPC.playbackStop) as Promise<PlaybackState>,

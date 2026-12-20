@@ -1,3 +1,4 @@
+import { useState, type DragEvent as ReactDragEvent } from 'react'
 import {
   Calendar,
   Disc,
@@ -17,6 +18,8 @@ import { LIBRARY_VIEW_LABEL_KEYS } from '@renderer/lib/views'
 import { cn } from '@renderer/lib/utils'
 import { useAppStore } from '@renderer/store/app-store'
 import { useLibraryStore } from '@renderer/store/library-store'
+import { usePlaylistStore } from '@renderer/store/playlist-store'
+import PlaylistNameDialog from './PlaylistNameDialog'
 
 const NAV_ITEMS: Array<{ view: LibraryView; icon: LucideIcon }> = [
   { view: 'songs', icon: Music2 },
@@ -35,6 +38,38 @@ export default function Sidebar(): React.JSX.Element {
   const setSettingsOpen = useAppStore((state) => state.setSettingsOpen)
   const summary = useLibraryStore((state) => state.summary)
   const progress = useLibraryStore((state) => state.progress)
+  const playlists = usePlaylistStore((state) => state.playlists)
+  const activePlaylistId = usePlaylistStore((state) => state.activePlaylistId)
+  const selectPlaylist = usePlaylistStore((state) => state.selectPlaylist)
+  const reorderPlaylists = usePlaylistStore((state) => state.reorderPlaylists)
+  const createPlaylist = usePlaylistStore((state) => state.createPlaylist)
+  const clearActivePlaylist = usePlaylistStore((state) => state.clearActivePlaylist)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [draggingId, setDraggingId] = useState<number | null>(null)
+
+  const movePlaylist = (sourceId: number, targetId: number): void => {
+    if (sourceId === targetId) return
+    const sourceIndex = playlists.findIndex((item) => item.id === sourceId)
+    const targetIndex = playlists.findIndex((item) => item.id === targetId)
+    if (sourceIndex < 0 || targetIndex < 0) return
+    const ids = playlists.map((item) => item.id)
+    ids.splice(sourceIndex, 1)
+    ids.splice(sourceIndex < targetIndex ? targetIndex - 1 : targetIndex, 0, sourceId)
+    void reorderPlaylists(ids).catch((error: unknown) => console.error(error))
+  }
+
+  const handleDragStart = (event: ReactDragEvent<HTMLButtonElement>, id: number): void => {
+    setDraggingId(id)
+    event.dataTransfer.effectAllowed = 'move'
+    event.dataTransfer.setData('text/plain', String(id))
+  }
+
+  const handleDrop = (event: ReactDragEvent<HTMLButtonElement>, targetId: number): void => {
+    event.preventDefault()
+    if (draggingId === null) return
+    movePlaylist(draggingId, targetId)
+    setDraggingId(null)
+  }
 
   return (
     <aside
@@ -64,7 +99,7 @@ export default function Sidebar(): React.JSX.Element {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-4">
         <nav aria-label={t('nav.library')} className="space-y-0.5">
           {NAV_ITEMS.map(({ view, icon: Icon }) => {
-            const active = config.layout.libraryView === view
+            const active = activePlaylistId === null && config.layout.libraryView === view
             return (
               <button
                 key={view}
@@ -72,6 +107,7 @@ export default function Sidebar(): React.JSX.Element {
                 aria-current={active ? 'page' : undefined}
                 data-testid={`nav-${view}`}
                 onClick={() => {
+                  clearActivePlaylist()
                   void setLibraryView(view).catch((error: unknown) => console.error(error))
                 }}
                 className={cn(
@@ -99,19 +135,69 @@ export default function Sidebar(): React.JSX.Element {
           </span>
           <button
             type="button"
-            aria-label={t('nav.playlists')}
-            title={t('nav.playlistsSoon')}
-            disabled
-            className="grid h-6 w-6 place-items-center rounded-[3px] text-muted/60"
+            onClick={() => setCreateOpen(true)}
+            aria-label={t('nav.newPlaylist')}
+            title={t('nav.newPlaylist')}
+            className="grid h-6 w-6 place-items-center rounded-[3px] text-muted transition-colors hover:bg-hover hover:text-ink"
+            data-testid="sidebar-create-playlist"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="mt-3 rounded-[4px] border border-dashed border-line/90 px-3 py-5 text-center">
-          <ListMusic className="mx-auto h-5 w-5 text-muted/60" />
-          <p className="mt-2 text-[11px] leading-5 text-muted/80">{t('nav.noPlaylists')}</p>
-        </div>
+        {playlists.length === 0 ? (
+          <div
+            className="mt-3 rounded-[4px] border border-dashed border-line/90 px-3 py-5 text-center"
+            data-testid="sidebar-playlists-empty"
+          >
+            <ListMusic className="mx-auto h-5 w-5 text-muted/60" />
+            <p className="mt-2 text-[11px] leading-5 text-muted/80">{t('nav.noPlaylists')}</p>
+          </div>
+        ) : (
+          <div className="mt-2 space-y-0.5" data-testid="sidebar-playlists">
+            {playlists.map((playlist) => {
+              const active = activePlaylistId === playlist.id
+              return (
+                <button
+                  key={playlist.id}
+                  type="button"
+                  draggable
+                  aria-current={active ? 'page' : undefined}
+                  title={t('playlist.dragHint')}
+                  data-testid={`sidebar-playlist-${playlist.id}`}
+                  onDragStart={(event) => handleDragStart(event, playlist.id)}
+                  onDragOver={(event) => {
+                    if (draggingId !== null && draggingId !== playlist.id) {
+                      event.preventDefault()
+                      event.dataTransfer.dropEffect = 'move'
+                    }
+                  }}
+                  onDrop={(event) => handleDrop(event, playlist.id)}
+                  onDragEnd={() => setDraggingId(null)}
+                  onClick={() => {
+                    void selectPlaylist(playlist.id).catch((error: unknown) => console.error(error))
+                  }}
+                  className={cn(
+                    'relative flex w-full items-center gap-2.5 rounded-[3px] px-3 py-2 text-left text-[13px] transition-colors',
+                    active
+                      ? 'bg-active font-medium text-accent'
+                      : 'text-muted hover:bg-hover hover:text-ink',
+                    draggingId === playlist.id && 'opacity-50'
+                  )}
+                >
+                  {active ? (
+                    <span className="absolute left-0 top-1/2 h-4 w-[2px] -translate-y-1/2 bg-accent" />
+                  ) : null}
+                  <ListMusic className="h-4 w-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
+                  <span className="shrink-0 font-mono text-[9px] text-muted/60">
+                    {playlist.trackCount}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        )}
       </div>
 
       <div className="shrink-0 border-t border-line/80 p-3">
@@ -130,6 +216,18 @@ export default function Sidebar(): React.JSX.Element {
           </span>
         </div>
       </div>
+
+      {createOpen ? (
+        <PlaylistNameDialog
+          mode="create"
+          onOpenChange={(open) => {
+            if (!open) setCreateOpen(false)
+          }}
+          onSubmit={async (name) => {
+            await createPlaylist(name)
+          }}
+        />
+      ) : null}
     </aside>
   )
 }

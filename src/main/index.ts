@@ -8,6 +8,9 @@ import { DatabaseService } from './services/database'
 import { LibraryRepository } from './services/library-repository'
 import { LibraryService } from './services/library-service'
 import { PlaybackService } from './services/playback-service'
+import { PlaylistRepository } from './services/playlist-repository'
+import { PlaylistService } from './services/playlist-service'
+import { QueueRepository } from './services/queue-repository'
 import { resolveEngineBinaryPath } from './services/engine-binary'
 import { initializeLogging } from './services/logger'
 import { registerIpcHandlers } from './ipc/register'
@@ -92,6 +95,9 @@ app.whenReady().then(() => {
       }
     )
     libraryService = activeLibraryService
+    const activePlaylistService = new PlaylistService(
+      new PlaylistRepository(databaseService.getDb())
+    )
 
     const engineBinaryPath = resolveEngineBinaryPath({
       isPackaged: app.isPackaged,
@@ -101,6 +107,8 @@ app.whenReady().then(() => {
     const activePlaybackService = new PlaybackService(
       activeConfigStore,
       activeLibraryService,
+      activePlaylistService,
+      new QueueRepository(databaseService.getDb()),
       engineBinaryPath
     )
     playbackService = activePlaybackService
@@ -110,7 +118,8 @@ app.whenReady().then(() => {
       configStore: activeConfigStore,
       appPaths,
       libraryService: activeLibraryService,
-      playbackService: activePlaybackService
+      playbackService: activePlaybackService,
+      playlistService: activePlaylistService
     })
     createMainWindow(activeConfigStore)
   } catch (error) {

@@ -31,7 +31,15 @@ test('launches the shell with an isolated preload API', async () => {
     })
 
     const apiSurface = await page.evaluate(() => Object.keys(window.biu).sort())
-    expect(apiSurface).toEqual(['app', 'config', 'dialogs', 'library', 'playback', 'window'])
+    expect(apiSurface).toEqual([
+      'app',
+      'config',
+      'dialogs',
+      'library',
+      'playback',
+      'playlist',
+      'window'
+    ])
 
     const appInfo = await page.evaluate(() => window.biu.app.getInfo())
     expect(appInfo).toMatchObject({

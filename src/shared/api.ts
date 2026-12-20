@@ -8,8 +8,17 @@ import type {
   TrackListResult,
   TrackQuery
 } from './library'
-import type { PlaybackState } from './playback'
+import type { PlaybackQueue, PlaybackState, QueuePlacement } from './playback'
 import type { EngineDeviceChanged, EngineDeviceList } from './engine'
+import type {
+  PlaylistAddResult,
+  PlaylistItemOrder,
+  PlaylistQuery,
+  PlaylistRestoreItem,
+  PlaylistResult,
+  PlaylistSummary,
+  PlaylistTrackQuery
+} from './playlist'
 
 export interface BiuApi {
   app: {
@@ -48,9 +57,35 @@ export interface BiuApi {
     onProgress: (listener: (progress: ScanProgress) => void) => () => void
     onChanged: (listener: () => void) => () => void
   }
+  playlist: {
+    list: () => Promise<PlaylistSummary[]>
+    create: (name: string) => Promise<PlaylistSummary>
+    rename: (id: number, name: string) => Promise<PlaylistSummary>
+    duplicate: (id: number, name: string) => Promise<PlaylistSummary>
+    remove: (id: number) => Promise<void>
+    reorder: (ids: number[]) => Promise<PlaylistSummary[]>
+    getItems: (query: PlaylistQuery) => Promise<PlaylistResult>
+    addTrackIds: (playlistId: number, trackIds: number[]) => Promise<PlaylistAddResult>
+    removeItems: (playlistId: number, itemIds: number[]) => Promise<PlaylistRestoreItem[]>
+    restoreItems: (playlistId: number, items: PlaylistRestoreItem[]) => Promise<number>
+    setItemOrder: (playlistId: number, orders: PlaylistItemOrder[]) => Promise<void>
+    moveItem: (playlistId: number, itemId: number, toIndex: number) => Promise<void>
+    onChanged: (listener: () => void) => () => void
+  }
   playback: {
     getState: () => Promise<PlaybackState>
+    getQueue: () => Promise<PlaybackQueue>
     playTrack: (trackId: number, query?: TrackQuery) => Promise<PlaybackState>
+    playPlaylistTrack: (
+      playlistId: number,
+      trackId: number,
+      query?: PlaylistTrackQuery
+    ) => Promise<PlaybackState>
+    enqueue: (trackIds: number[], placement: QueuePlacement) => Promise<PlaybackState>
+    playQueueItem: (index: number) => Promise<PlaybackState>
+    removeQueueItem: (index: number) => Promise<PlaybackState>
+    moveQueueItem: (fromIndex: number, toIndex: number) => Promise<PlaybackState>
+    clearQueue: () => Promise<PlaybackState>
     play: () => Promise<PlaybackState>
     pause: () => Promise<PlaybackState>
     stop: () => Promise<PlaybackState>

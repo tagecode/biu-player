@@ -4,9 +4,11 @@ import { useI18n } from '@renderer/lib/i18n'
 import { useAppStore } from '@renderer/store/app-store'
 import { useLibraryStore } from '@renderer/store/library-store'
 import { usePlaybackStore } from '@renderer/store/playback-store'
+import { usePlaylistStore } from '@renderer/store/playlist-store'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
 import MainPanel from './components/MainPanel'
+import PlaylistPanel from './components/PlaylistPanel'
 import LyricsPanel from './components/LyricsPanel'
 import PlayerBar from './components/PlayerBar'
 import SettingsDialog from './components/SettingsDialog'
@@ -79,6 +81,7 @@ function App(): React.JSX.Element {
   const error = useAppStore((state) => state.error)
   const appInfo = useAppStore((state) => state.appInfo)
   const init = useAppStore((state) => state.init)
+  const activePlaylistId = usePlaylistStore((state) => state.activePlaylistId)
 
   useEffect(() => {
     void init().catch(() => undefined)
@@ -91,6 +94,10 @@ function App(): React.JSX.Element {
       .init()
       .catch(() => undefined)
     void usePlaybackStore
+      .getState()
+      .init()
+      .catch(() => undefined)
+    void usePlaylistStore
       .getState()
       .init()
       .catch(() => undefined)
@@ -117,7 +124,7 @@ function App(): React.JSX.Element {
         <>
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {config.layout.showSidebar ? <Sidebar /> : null}
-            <MainPanel />
+            {activePlaylistId === null ? <MainPanel /> : <PlaylistPanel key={activePlaylistId} />}
             {config.layout.showLyrics ? <LyricsPanel /> : null}
           </div>
           <PlayerBar />

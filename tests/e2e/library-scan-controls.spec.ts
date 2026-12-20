@@ -69,11 +69,12 @@ test('pauses, resumes and cancels a scan without duplicating tracks', async () =
     expect(cancelled).toMatchObject({ phase: 'cancelled', active: false })
 
     const resumedAfterCancel = await scanLibrary(page)
-    expect(resumedAfterCancel).toMatchObject({
-      phase: 'completed',
-      tracksFound: FILE_COUNT,
-      errors: 0
-    })
+    expect(resumedAfterCancel.phase).toBe('completed')
+    expect(resumedAfterCancel.errors).toBe(0)
+    expect(resumedAfterCancel.filesScanned).toBe(FILE_COUNT * 2)
+    // The cancelled scan may already have parsed part of the second directory.
+    expect(resumedAfterCancel.tracksFound).toBeGreaterThanOrEqual(0)
+    expect(resumedAfterCancel.tracksFound).toBeLessThanOrEqual(FILE_COUNT)
     expect(await page.evaluate(async () => window.biu.library.getSummary())).toMatchObject({
       tracks: FILE_COUNT * 2
     })

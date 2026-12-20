@@ -19,3 +19,5 @@
 9、技术栈：Electron + React + Vite + TypeScript + Shadcn/ui + tailwind css 等
 
 10、引入 Playwright 框架，保证完备的单元测试、集成测试以及E2E测试
+
+11、支持多语言切换，先支持中文、英文、繁体中文等，也支持更多语言扩展

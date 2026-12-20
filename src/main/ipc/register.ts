@@ -8,10 +8,19 @@ import {
   type TrackSortField
 } from '@shared/library'
 import type { AppConfig, DeepPartial, PlaybackMode } from '@shared/types'
+import type { QueuePlacement } from '@shared/playback'
+import type {
+  PlaylistItemOrder,
+  PlaylistQuery,
+  PlaylistRestoreItem,
+  PlaylistSortField,
+  PlaylistTrackQuery
+} from '@shared/playlist'
 import { APP_DISPLAY_NAME, APP_PRODUCT_NAME, type AppPaths } from '../services/app-paths'
 import type { ConfigStore } from '../services/config-store'
 import type { LibraryService } from '../services/library-service'
 import type { PlaybackService } from '../services/playback-service'
+import type { PlaylistService } from '../services/playlist-service'
 import { getWindowState, sendWindowState } from '../window'
 
 interface IpcContext {
@@ -19,6 +28,7 @@ interface IpcContext {
   appPaths: AppPaths
   libraryService: LibraryService
   playbackService: PlaybackService
+  playlistService: PlaylistService
 }
 
 const GROUP_VIEWS: readonly LibraryGroupView[] = [
@@ -42,6 +52,18 @@ const SORT_FIELDS: readonly TrackSortField[] = [
   'addedAt',
   'filename',
   'format'
+]
+
+const PLAYLIST_SORT_FIELDS: readonly PlaylistSortField[] = [
+  'manual',
+  'title',
+  'artist',
+  'album',
+  'albumArtist',
+  'year',
+  'durationMs',
+  'addedAt',
+  'path'
 ]
 
 function windowForSender(sender: Electron.WebContents): BrowserWindow {
@@ -119,6 +141,162 @@ function parseTrackId(value: unknown): number {
   return value
 }
 
+function parsePositiveInteger(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new Error(`Invalid ${label}`)
+  }
+  return value
+}
+
+function parsePlaylistId(value: unknown): number {
+  return parsePositiveInteger(value, 'playlist id')
+}
+
+function parseNonNegativeInteger(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+    throw new Error(`Invalid ${label}`)
+  }
+  return value
+}
+
+function parsePlaylistName(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new Error('Invalid playlist name')
+  }
+  const name = value.trim()
+  if (!name || name.length > 120) {
+    throw new Error('Invalid playlist name')
+  }
+  return name
+}
+
+function parseIdList(value: unknown, label: string, maximum = 20000): number[] {
+  if (!Array.isArray(value) || value.length > maximum) {
+    throw new Error(`Invalid ${label}`)
+  }
+  return value.map((entry) => parsePositiveInteger(entry, label))
+}
+
+function parsePlaylistQuery(value: unknown): PlaylistQuery {
+  if (!isRecord(value)) {
+    throw new Error('Invalid playlist query')
+  }
+  const query: PlaylistQuery = {
+    playlistId: parsePlaylistId(value.playlistId)
+  }
+  if (value.search !== undefined) {
+    if (typeof value.search !== 'string') throw new Error('Invalid search query')
+    query.search = value.search.slice(0, 500)
+  }
+  if (value.sortBy !== undefined) {
+    if (
+      typeof value.sortBy !== 'string' ||
+      !PLAYLIST_SORT_FIELDS.includes(value.sortBy as PlaylistSortField)
+    ) {
+      throw new Error('Invalid playlist sort field')
+    }
+    query.sortBy = value.sortBy as PlaylistSortField
+  }
+  if (value.sortDirection !== undefined) {
+    if (value.sortDirection !== 'asc' && value.sortDirection !== 'desc') {
+      throw new Error('Invalid sort direction')
+    }
+    query.sortDirection = value.sortDirection
+  }
+  if (value.limit !== undefined) {
+    if (
+      typeof value.limit !== 'number' ||
+      !Number.isInteger(value.limit) ||
+      value.limit < 1 ||
+      value.limit > 5000
+    ) {
+      throw new Error('Invalid limit')
+    }
+    query.limit = value.limit
+  }
+  if (value.offset !== undefined) {
+    if (typeof value.offset !== 'number' || !Number.isInteger(value.offset) || value.offset < 0) {
+      throw new Error('Invalid offset')
+    }
+    query.offset = value.offset
+  }
+  return query
+}
+
+function parseQueuePlacement(value: unknown): QueuePlacement {
+  if (value !== 'next' && value !== 'end') {
+    throw new Error('Invalid queue placement')
+  }
+  return value
+}
+
+function parsePlaylistTrackQuery(value: unknown): PlaylistTrackQuery {
+  if (!isRecord(value)) {
+    throw new Error('Invalid playlist query')
+  }
+  const query: PlaylistTrackQuery = {}
+  if (value.search !== undefined) {
+    if (typeof value.search !== 'string') throw new Error('Invalid search query')
+    query.search = value.search.slice(0, 500)
+  }
+  if (value.sortBy !== undefined) {
+    if (
+      typeof value.sortBy !== 'string' ||
+      !PLAYLIST_SORT_FIELDS.includes(value.sortBy as PlaylistSortField)
+    ) {
+      throw new Error('Invalid playlist sort field')
+    }
+    query.sortBy = value.sortBy as PlaylistSortField
+  }
+  if (value.sortDirection !== undefined) {
+    if (value.sortDirection !== 'asc' && value.sortDirection !== 'desc') {
+      throw new Error('Invalid sort direction')
+    }
+    query.sortDirection = value.sortDirection
+  }
+  return query
+}
+
+function parsePlaylistItemOrders(value: unknown): PlaylistItemOrder[] {
+  if (!Array.isArray(value) || value.length > 20000) {
+    throw new Error('Invalid playlist item order')
+  }
+  return value.map((entry) => {
+    if (!isRecord(entry)) throw new Error('Invalid playlist item order')
+    if (
+      typeof entry.sortOrder !== 'number' ||
+      !Number.isInteger(entry.sortOrder) ||
+      entry.sortOrder < 0
+    ) {
+      throw new Error('Invalid playlist sort order')
+    }
+    return {
+      itemId: parsePositiveInteger(entry.itemId, 'playlist item id'),
+      sortOrder: entry.sortOrder
+    }
+  })
+}
+
+function parsePlaylistRestoreItems(value: unknown): PlaylistRestoreItem[] {
+  if (!Array.isArray(value) || value.length > 20000) {
+    throw new Error('Invalid playlist restore items')
+  }
+  return value.map((entry) => {
+    if (!isRecord(entry)) throw new Error('Invalid playlist restore items')
+    const trackId = parsePositiveInteger(entry.trackId, 'track id')
+    if (
+      typeof entry.sortOrder !== 'number' ||
+      !Number.isInteger(entry.sortOrder) ||
+      entry.sortOrder < 0 ||
+      typeof entry.addedAt !== 'number' ||
+      !Number.isFinite(entry.addedAt)
+    ) {
+      throw new Error('Invalid playlist restore items')
+    }
+    return { trackId, sortOrder: entry.sortOrder, addedAt: entry.addedAt }
+  })
+}
+
 function parsePlaybackMode(value: unknown): PlaybackMode {
   if (typeof value !== 'string' || !PLAYBACK_MODES.includes(value as PlaybackMode)) {
     throw new Error('Invalid playback mode')
@@ -191,7 +369,8 @@ export function registerIpcHandlers({
   configStore,
   appPaths,
   libraryService,
-  playbackService
+  playbackService,
+  playlistService
 }: IpcContext): void {
   ipcMain.handle(IPC.appInfo, () => ({
     name: APP_PRODUCT_NAME,
@@ -310,6 +489,50 @@ export function registerIpcHandlers({
   ipcMain.handle(IPC.libraryResumeScan, () => libraryService.resumeScan())
   ipcMain.handle(IPC.libraryCancelScan, () => libraryService.cancelScan())
 
+  ipcMain.handle(IPC.playlistList, () => playlistService.list())
+  ipcMain.handle(IPC.playlistCreate, (_event, name: unknown) =>
+    playlistService.create(parsePlaylistName(name))
+  )
+  ipcMain.handle(IPC.playlistRename, (_event, id: unknown, name: unknown) =>
+    playlistService.rename(parsePlaylistId(id), parsePlaylistName(name))
+  )
+  ipcMain.handle(IPC.playlistDuplicate, (_event, id: unknown, name: unknown) =>
+    playlistService.duplicate(parsePlaylistId(id), parsePlaylistName(name))
+  )
+  ipcMain.handle(IPC.playlistRemove, (_event, id: unknown) =>
+    playlistService.remove(parsePlaylistId(id))
+  )
+  ipcMain.handle(IPC.playlistReorder, (_event, ids: unknown) =>
+    playlistService.reorder(parseIdList(ids, 'playlist order', 5000))
+  )
+  ipcMain.handle(IPC.playlistGetItems, (_event, query: unknown) =>
+    playlistService.getItems(parsePlaylistQuery(query))
+  )
+  ipcMain.handle(IPC.playlistAddTracks, (_event, playlistId: unknown, trackIds: unknown) =>
+    playlistService.addTrackIds(parsePlaylistId(playlistId), parseIdList(trackIds, 'track id list'))
+  )
+  ipcMain.handle(IPC.playlistRemoveItems, (_event, playlistId: unknown, itemIds: unknown) =>
+    playlistService.removeItems(
+      parsePlaylistId(playlistId),
+      parseIdList(itemIds, 'playlist item id list')
+    )
+  )
+  ipcMain.handle(IPC.playlistRestoreItems, (_event, playlistId: unknown, items: unknown) =>
+    playlistService.restoreItems(parsePlaylistId(playlistId), parsePlaylistRestoreItems(items))
+  )
+  ipcMain.handle(IPC.playlistSetItemOrder, (_event, playlistId: unknown, orders: unknown) =>
+    playlistService.setItemOrder(parsePlaylistId(playlistId), parsePlaylistItemOrders(orders))
+  )
+  ipcMain.handle(
+    IPC.playlistMoveItem,
+    (_event, playlistId: unknown, itemId: unknown, toIndex: unknown) =>
+      playlistService.moveItem(
+        parsePlaylistId(playlistId),
+        parsePositiveInteger(itemId, 'playlist item id'),
+        parseNonNegativeInteger(toIndex, 'playlist item index')
+      )
+  )
+
   const broadcast = (channel: string, payload?: unknown): void => {
     for (const window of BrowserWindow.getAllWindows()) {
       if (!window.webContents.isDestroyed()) {
@@ -320,6 +543,7 @@ export function registerIpcHandlers({
 
   libraryService.onProgress((progress) => broadcast(IPC.libraryProgress, progress))
   libraryService.onChanged(() => broadcast(IPC.libraryChanged))
+  playlistService.onChanged(() => broadcast(IPC.playlistChanged))
 
   const applyConfig = (config: AppConfig): void => {
     nativeTheme.themeSource = config.theme
@@ -340,12 +564,41 @@ export function registerIpcHandlers({
   configStore.subscribe(applyConfig)
 
   ipcMain.handle(IPC.playbackGetState, () => playbackService.getState())
+  ipcMain.handle(IPC.playbackGetQueue, () => playbackService.getQueue())
   ipcMain.handle(IPC.playbackPlayTrack, (_event, trackId: unknown, query: unknown) =>
     playbackService.playTrack(
       parseTrackId(trackId),
       query === undefined ? undefined : parseTrackQuery(query)
     )
   )
+  ipcMain.handle(
+    IPC.playbackPlayPlaylistTrack,
+    (_event, playlistId: unknown, trackId: unknown, query: unknown) =>
+      playbackService.playPlaylistTrack(
+        parsePlaylistId(playlistId),
+        parseTrackId(trackId),
+        query === undefined ? undefined : parsePlaylistTrackQuery(query)
+      )
+  )
+  ipcMain.handle(IPC.playbackEnqueue, (_event, trackIds: unknown, placement: unknown) =>
+    playbackService.enqueue(
+      parseIdList(trackIds, 'track id list', 5000),
+      parseQueuePlacement(placement)
+    )
+  )
+  ipcMain.handle(IPC.playbackPlayQueueItem, (_event, index: unknown) =>
+    playbackService.playQueueItem(parseNonNegativeInteger(index, 'queue index'))
+  )
+  ipcMain.handle(IPC.playbackRemoveQueueItem, (_event, index: unknown) =>
+    playbackService.removeQueueItem(parseNonNegativeInteger(index, 'queue index'))
+  )
+  ipcMain.handle(IPC.playbackMoveQueueItem, (_event, fromIndex: unknown, toIndex: unknown) =>
+    playbackService.moveQueueItem(
+      parseNonNegativeInteger(fromIndex, 'queue index'),
+      parseNonNegativeInteger(toIndex, 'queue index')
+    )
+  )
+  ipcMain.handle(IPC.playbackClearQueue, () => playbackService.clearQueue())
   ipcMain.handle(IPC.playbackPlay, () => playbackService.play())
   ipcMain.handle(IPC.playbackPause, () => playbackService.pause())
   ipcMain.handle(IPC.playbackStop, () => playbackService.stop())
