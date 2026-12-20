@@ -10,6 +10,7 @@ test('selects and persists the output device', async () => {
     runtime = await launchApp(userDataDir)
     await expect(runtime.page.getByTestId('app-shell')).toBeVisible()
     await runtime.page.getByTestId('settings-open').click()
+    await runtime.page.getByTestId('settings-nav-audio').click()
 
     const select = runtime.page.getByTestId('settings-output-device')
     await expect(select).toBeEnabled()
@@ -27,6 +28,7 @@ test('selects and persists the output device', async () => {
     runtime = await launchApp(userDataDir)
     await expect(runtime.page.getByTestId('app-shell')).toBeVisible()
     await runtime.page.getByTestId('settings-open').click()
+    await runtime.page.getByTestId('settings-nav-audio').click()
 
     const restartedSelect = runtime.page.getByTestId('settings-output-device')
     await expect(restartedSelect).toBeEnabled()
@@ -66,6 +68,7 @@ test('switches the output device while playing without interrupting playback', a
       .toBe('playing')
 
     await runtime.page.getByTestId('settings-open').click()
+    await runtime.page.getByTestId('settings-nav-audio').click()
     const select = runtime.page.getByTestId('settings-output-device')
     await expect(select).toBeEnabled()
     await select.selectOption('null-alt')

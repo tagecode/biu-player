@@ -75,6 +75,8 @@ test('persists theme, language and layout across restarts', async () => {
     await page.getByTestId('settings-language-en-US').click()
     await expect(page.getByTestId('nav-songs')).toHaveText('All Songs')
 
+    await page.getByTestId('settings-nav-interface').click()
+    await expect(page.getByTestId('settings-panel-interface')).toBeVisible()
     await page.getByTestId('settings-theme-dark').click()
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 
