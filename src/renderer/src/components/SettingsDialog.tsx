@@ -548,6 +548,16 @@ export default function SettingsDialog(): React.JSX.Element {
                   />
                 </div>
               </SettingRow>
+              <SettingRow label={t('settings.closeToTray')} hint={t('settings.closeToTrayHint')}>
+                <div className="flex justify-end">
+                  <Switch
+                    checked={config.window.closeToTray}
+                    aria-label={t('settings.closeToTray')}
+                    data-testid="settings-close-to-tray"
+                    onCheckedChange={(checked) => patch({ window: { closeToTray: checked } })}
+                  />
+                </div>
+              </SettingRow>
               <SettingRow label={t('settings.opacity')}>
                 <RangeSetting
                   key={`opacity-${config.window.opacity}`}

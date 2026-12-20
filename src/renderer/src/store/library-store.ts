@@ -1,5 +1,10 @@
 import { create } from 'zustand'
-import type { LibraryDirectory, LibrarySummary, ScanProgress } from '@shared/library'
+import type {
+  LibraryDirectory,
+  LibraryImportResult,
+  LibrarySummary,
+  ScanProgress
+} from '@shared/library'
 
 const EMPTY_SUMMARY: LibrarySummary = {
   tracks: 0,
@@ -34,6 +39,7 @@ interface LibraryState {
   init: () => Promise<void>
   refresh: () => Promise<void>
   addDirectories: (paths: string[]) => Promise<LibraryDirectory[]>
+  importPaths: (paths: string[]) => Promise<LibraryImportResult>
   removeDirectory: (id: number) => Promise<void>
   startScan: () => Promise<ScanProgress>
   pauseScan: () => Promise<void>
@@ -116,6 +122,18 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
       await get().refresh()
       await get().startScan()
       return added
+    } catch (error) {
+      set({ error: messageOf(error) })
+      throw error
+    }
+  },
+
+  importPaths: async (paths) => {
+    set({ error: null })
+    try {
+      const result = await window.biu.library.importPaths(paths)
+      await get().refresh()
+      return result
     } catch (error) {
       set({ error: messageOf(error) })
       throw error

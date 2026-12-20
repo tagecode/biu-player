@@ -33,6 +33,7 @@ interface PlaybackStore extends PlaybackState {
   init: () => Promise<void>
   refreshQueue: () => Promise<void>
   playTrack: (trackId: number, query?: TrackQuery) => Promise<void>
+  playTrackIds: (trackIds: number[], startTrackId?: number) => Promise<void>
   playPlaylistTrack: (
     playlistId: number,
     trackId: number,
@@ -115,6 +116,12 @@ export const usePlaybackStore = create<PlaybackStore>((set) => ({
   playTrack: async (trackId, query) => {
     const state = await window.biu.playback.playTrack(trackId, query)
     set({ ...state })
+  },
+
+  playTrackIds: async (trackIds, startTrackId) => {
+    const state = await window.biu.playback.playTrackIds(trackIds, startTrackId)
+    set({ ...state })
+    await usePlaybackStore.getState().refreshQueue()
   },
 
   playPlaylistTrack: async (playlistId, trackId, query) => {

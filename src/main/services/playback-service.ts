@@ -167,6 +167,28 @@ export class PlaybackService {
     return this.getState()
   }
 
+  async playTrackIds(trackIds: number[], startTrackId?: number): Promise<PlaybackState> {
+    this.failedTrackIds.clear()
+    this.autoSkipBudget = AUTO_SKIP_LIMIT
+    const ids = this.filterAvailableTracks(trackIds)
+    if (ids.length === 0) {
+      return this.getState()
+    }
+
+    const requested = startTrackId === undefined ? ids[0] : startTrackId
+    const index = ids.indexOf(requested)
+    this.queue = ids
+    this.queueIndex = index >= 0 ? index : 0
+    this.currentOrigin = 'base'
+    if (this.state.mode === 'shuffle') {
+      this.shuffleQueue()
+    } else {
+      this.syncQueueState()
+    }
+    await this.playQueueIndex(this.queueIndex)
+    return this.getState()
+  }
+
   async playPlaylistTrack(
     playlistId: number,
     trackId: number,

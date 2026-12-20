@@ -268,6 +268,7 @@ export default function PlaylistPanel(): React.JSX.Element | null {
     <section
       className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-canvas"
       data-testid="playlist-panel"
+      data-file-drop-playlist={activePlaylist.id}
     >
       <div className="paper-texture pointer-events-none absolute inset-0 opacity-75" aria-hidden />
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden px-6 py-6 md:px-8 md:py-7">

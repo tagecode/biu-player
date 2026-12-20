@@ -460,6 +460,26 @@ export class LibraryRepository {
     return row ? mapTrack(row) : null
   }
 
+  getTrackByPath(path: string): Track | null {
+    const row = this.database
+      .prepare(`SELECT ${TRACK_COLUMNS} FROM tracks t WHERE t.path = ?`)
+      .get(path) as TrackRow | undefined
+    return row ? mapTrack(row) : null
+  }
+
+  getPresentTrackIdsByDirectories(directoryIds: number[]): number[] {
+    if (directoryIds.length === 0) return []
+    const placeholders = directoryIds.map(() => '?').join(', ')
+    const rows = this.database
+      .prepare(
+        `SELECT id FROM tracks
+         WHERE missing = 0 AND directory_id IN (${placeholders})
+         ORDER BY path COLLATE NOCASE, id`
+      )
+      .all(...directoryIds) as Array<{ id: number }>
+    return rows.map((row) => row.id)
+  }
+
   getTrackIds(query: TrackQuery): number[] {
     const where: string[] = []
     const params: Array<string | number> = []

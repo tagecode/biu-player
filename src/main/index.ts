@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme } from 'electron'
 import { optimizer } from '@electron-toolkit/utils'
 import log from 'electron-log/main'
-import { APP_DISPLAY_NAME, initializeAppPaths } from './services/app-paths'
+import { APP_DISPLAY_NAME, initializeAppPaths, type AppPaths } from './services/app-paths'
 import { ConfigStore } from './services/config-store'
 import { DatabaseService } from './services/database'
 import { LibraryRepository } from './services/library-repository'
@@ -13,6 +13,9 @@ import { PlaylistService } from './services/playlist-service'
 import { QueueRepository } from './services/queue-repository'
 import { resolveEngineBinaryPath } from './services/engine-binary'
 import { initializeLogging } from './services/logger'
+import { OpenRequestController } from './services/open-requests'
+import { parseOpenRequestArgs } from './services/open-request-args'
+import { TrayService } from './services/tray'
 import { registerIpcHandlers } from './ipc/register'
 import { configureSessionSecurity } from './security/session'
 import { createMainWindow } from './window'
@@ -21,12 +24,84 @@ let database: DatabaseService | null = null
 let configStore: ConfigStore | null = null
 let libraryService: LibraryService | null = null
 let playbackService: PlaybackService | null = null
+let trayService: TrayService | null = null
 let quitting = false
+
+const openRequests = new OpenRequestController()
 
 app.setName(APP_DISPLAY_NAME)
 
+let appPaths: AppPaths | null = null
+let pathInitializationError: unknown = null
+try {
+  appPaths = initializeAppPaths()
+} catch (error) {
+  pathInitializationError = error
+}
+
+const gotSingleInstanceLock = app.requestSingleInstanceLock()
+if (!gotSingleInstanceLock) {
+  app.quit()
+}
+
+function showMainWindow(): void {
+  const existing = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed())
+  if (existing) {
+    if (existing.isMinimized()) {
+      existing.restore()
+    }
+    existing.show()
+    existing.focus()
+    if (process.platform === 'darwin') {
+      app.focus({ steal: true })
+    }
+    return
+  }
+
+  if (!app.isReady() || !configStore) {
+    return
+  }
+  const window = createMainWindow(configStore, { isQuitting: () => quitting })
+  openRequests.attach(window)
+  if (process.platform === 'darwin') {
+    app.focus({ steal: true })
+  }
+}
+
+function queueOpenRequestFromCommandLine(commandLine: string[], workingDirectory: string): void {
+  const request = parseOpenRequestArgs(commandLine, workingDirectory, process.defaultApp)
+  if (request) {
+    openRequests.push(request.paths, request.action)
+  }
+}
+
 app.on('browser-window-created', (_event, window) => {
   optimizer.watchWindowShortcuts(window)
+})
+
+app.on('second-instance', (_event, commandLine, workingDirectory) => {
+  if (!gotSingleInstanceLock) {
+    return
+  }
+  showMainWindow()
+  queueOpenRequestFromCommandLine(commandLine, workingDirectory)
+})
+
+app.on('open-file', (event, filePath) => {
+  event.preventDefault()
+  if (!gotSingleInstanceLock) {
+    return
+  }
+  showMainWindow()
+  if (filePath) {
+    openRequests.push([filePath], 'play')
+  }
+})
+
+app.on('activate', () => {
+  if (gotSingleInstanceLock) {
+    showMainWindow()
+  }
 })
 
 app.on('before-quit', (event) => {
@@ -34,6 +109,8 @@ app.on('before-quit', (event) => {
     return
   }
   quitting = true
+  trayService?.dispose()
+  trayService = null
   libraryService?.dispose()
   libraryService = null
 
@@ -65,11 +142,19 @@ app.on('window-all-closed', () => {
 })
 
 app.whenReady().then(() => {
-  app.setAppUserModelId('com.biuplayer.app')
-  configureSessionSecurity()
+  if (!gotSingleInstanceLock) {
+    return
+  }
+  if (pathInitializationError || !appPaths) {
+    log.error('Application paths initialization failed', pathInitializationError)
+    dialog.showErrorBox('启动失败', '无法初始化应用数据目录，请检查数据目录是否可写。')
+    app.quit()
+    return
+  }
 
   try {
-    const appPaths = initializeAppPaths()
+    app.setAppUserModelId('com.biuplayer.app')
+    configureSessionSecurity()
     initializeLogging(appPaths)
 
     const activeConfigStore = new ConfigStore(appPaths.configFile)
@@ -119,19 +204,22 @@ app.whenReady().then(() => {
       appPaths,
       libraryService: activeLibraryService,
       playbackService: activePlaybackService,
-      playlistService: activePlaylistService
+      playlistService: activePlaylistService,
+      openRequests
     })
-    createMainWindow(activeConfigStore)
+
+    const window = createMainWindow(activeConfigStore, { isQuitting: () => quitting })
+    openRequests.attach(window)
+    trayService = new TrayService({
+      configStore: activeConfigStore,
+      playback: activePlaybackService,
+      showWindow: () => showMainWindow(),
+      quit: () => app.quit()
+    })
+    queueOpenRequestFromCommandLine(process.argv, process.cwd())
   } catch (error) {
     log.error('Application bootstrap failed', error)
     dialog.showErrorBox('启动失败', '应用初始化失败，请检查数据目录是否可写。详细信息已写入日志。')
     app.quit()
-    return
   }
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0 && configStore) {
-      createMainWindow(configStore)
-    }
-  })
 })

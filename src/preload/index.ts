@@ -1,11 +1,19 @@
-import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron'
+import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
 import type { BiuApi } from '@shared/api'
 import { IPC } from '@shared/ipc'
-import type { AppConfig, AppInfo, DeepPartial, PlaybackMode, WindowState } from '@shared/types'
+import type {
+  AppConfig,
+  AppInfo,
+  AppOpenRequest,
+  DeepPartial,
+  PlaybackMode,
+  WindowState
+} from '@shared/types'
 import type {
   LibraryDirectory,
   LibraryGroup,
   LibraryGroupView,
+  LibraryImportResult,
   LibrarySummary,
   ScanProgress,
   TrackListResult,
@@ -25,7 +33,15 @@ import type {
 
 const api: BiuApi = {
   app: {
-    getInfo: () => ipcRenderer.invoke(IPC.appInfo) as Promise<AppInfo>
+    getInfo: () => ipcRenderer.invoke(IPC.appInfo) as Promise<AppInfo>,
+    markRendererReady: () => ipcRenderer.invoke(IPC.appRendererReady) as Promise<void>,
+    acknowledgeOpenRequest: (id: number) =>
+      ipcRenderer.invoke(IPC.appAcknowledgeOpenRequest, id) as Promise<void>,
+    onOpenRequest: (listener: (request: AppOpenRequest) => void) => {
+      const handler = (_event: IpcRendererEvent, request: AppOpenRequest): void => listener(request)
+      ipcRenderer.on(IPC.appOpenRequest, handler)
+      return () => ipcRenderer.removeListener(IPC.appOpenRequest, handler)
+    }
   },
   config: {
     get: () => ipcRenderer.invoke(IPC.configGet) as Promise<AppConfig>,
@@ -56,11 +72,17 @@ const api: BiuApi = {
     selectMusicFolders: () => ipcRenderer.invoke(IPC.dialogSelectMusicFolders) as Promise<string[]>,
     selectMusicFiles: () => ipcRenderer.invoke(IPC.dialogSelectMusicFiles) as Promise<string[]>
   },
+  files: {
+    getPathForFile: (file) =>
+      webUtils.getPathForFile(file as Parameters<typeof webUtils.getPathForFile>[0])
+  },
   library: {
     getDirectories: () =>
       ipcRenderer.invoke(IPC.libraryGetDirectories) as Promise<LibraryDirectory[]>,
     addDirectories: (paths: string[]) =>
       ipcRenderer.invoke(IPC.libraryAddDirectories, paths) as Promise<LibraryDirectory[]>,
+    importPaths: (paths: string[]) =>
+      ipcRenderer.invoke(IPC.libraryImportPaths, paths) as Promise<LibraryImportResult>,
     removeDirectory: (id: number) =>
       ipcRenderer.invoke(IPC.libraryRemoveDirectory, id) as Promise<void>,
     getSummary: () => ipcRenderer.invoke(IPC.libraryGetSummary) as Promise<LibrarySummary>,
@@ -120,6 +142,12 @@ const api: BiuApi = {
     getQueue: () => ipcRenderer.invoke(IPC.playbackGetQueue) as Promise<PlaybackQueue>,
     playTrack: (trackId: number, query?: TrackQuery) =>
       ipcRenderer.invoke(IPC.playbackPlayTrack, trackId, query) as Promise<PlaybackState>,
+    playTrackIds: (trackIds: number[], startTrackId?: number) =>
+      ipcRenderer.invoke(
+        IPC.playbackPlayTrackIds,
+        trackIds,
+        startTrackId
+      ) as Promise<PlaybackState>,
     playPlaylistTrack: (playlistId: number, trackId: number, query?: PlaylistTrackQuery) =>
       ipcRenderer.invoke(
         IPC.playbackPlayPlaylistTrack,

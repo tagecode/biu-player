@@ -28,6 +28,14 @@ export interface WindowState {
   opacity: number
 }
 
+export type OpenRequestAction = 'play' | 'enqueue'
+
+export interface AppOpenRequest {
+  id: number
+  paths: string[]
+  action: OpenRequestAction
+}
+
 export interface AppConfig {
   schemaVersion: 1
   theme: ThemeName

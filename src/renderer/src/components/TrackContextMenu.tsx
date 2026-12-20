@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import * as ContextMenu from '@radix-ui/react-context-menu'
-import { ListMusic, ListStart, Plus } from 'lucide-react'
+import { ChevronRight, ListMusic, ListPlus, ListStart, Plus } from 'lucide-react'
 import { useI18n } from '@renderer/lib/i18n'
+import { useNoticeStore } from '@renderer/store/notice-store'
 import { usePlaybackStore } from '@renderer/store/playback-store'
+import { usePlaylistStore } from '@renderer/store/playlist-store'
 
 interface TrackContextMenuProps {
   trackId: number
@@ -19,10 +21,25 @@ export default function TrackContextMenu({
   children
 }: TrackContextMenuProps): React.JSX.Element {
   const { t } = useI18n()
+  const playlists = usePlaylistStore((state) => state.playlists)
 
   const run = (action: () => Promise<void>): void => {
     void action().catch((error: unknown) => console.error('Queue action failed', error))
   }
+
+  const addToPlaylist = (playlistId: number, playlistName: string): Promise<void> =>
+    usePlaylistStore
+      .getState()
+      .addTracks(playlistId, [trackId])
+      .then((result) => {
+        useNoticeStore.getState().setNotice(
+          t('notice.playlistAdded', {
+            name: playlistName,
+            added: result.added,
+            duplicates: result.duplicates
+          })
+        )
+      })
 
   const addToQueue = (): Promise<void> => usePlaybackStore.getState().enqueue([trackId], 'end')
 
@@ -72,6 +89,43 @@ export default function TrackContextMenu({
             <Plus className="h-3.5 w-3.5 text-muted" />
             {t('queue.addToQueue')}
           </ContextMenu.Item>
+          <ContextMenu.Separator className="my-1 h-px bg-line/70" />
+          <ContextMenu.Sub>
+            <ContextMenu.SubTrigger
+              disabled={disabled}
+              className={ITEM_CLASS}
+              data-testid="playlist-action-add"
+            >
+              <ListPlus className="h-3.5 w-3.5 text-muted" />
+              {t('queue.addToPlaylist')}
+              <ChevronRight className="ml-auto h-3 w-3 text-muted/70" />
+            </ContextMenu.SubTrigger>
+            <ContextMenu.Portal>
+              <ContextMenu.SubContent
+                className="z-50 min-w-[190px] rounded-[4px] border border-line bg-surface p-1.5 text-ink shadow-[0_20px_50px_-18px_rgba(0,0,0,0.5)]"
+                data-testid="playlist-action-menu"
+              >
+                {playlists.length === 0 ? (
+                  <ContextMenu.Item disabled className={ITEM_CLASS}>
+                    {t('playlist.noneForMenu')}
+                  </ContextMenu.Item>
+                ) : (
+                  playlists.map((playlist) => (
+                    <ContextMenu.Item
+                      key={playlist.id}
+                      disabled={disabled}
+                      className={ITEM_CLASS}
+                      onSelect={() => run(() => addToPlaylist(playlist.id, playlist.name))}
+                      data-testid={`playlist-action-${playlist.id}`}
+                    >
+                      <ListMusic className="h-3.5 w-3.5 text-muted" />
+                      <span className="min-w-0 truncate">{playlist.name}</span>
+                    </ContextMenu.Item>
+                  ))
+                )}
+              </ContextMenu.SubContent>
+            </ContextMenu.Portal>
+          </ContextMenu.Sub>
         </ContextMenu.Content>
       </ContextMenu.Portal>
     </ContextMenu.Root>

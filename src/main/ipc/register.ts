@@ -19,6 +19,7 @@ import type {
 import { APP_DISPLAY_NAME, APP_PRODUCT_NAME, type AppPaths } from '../services/app-paths'
 import type { ConfigStore } from '../services/config-store'
 import type { LibraryService } from '../services/library-service'
+import type { OpenRequestController } from '../services/open-requests'
 import type { PlaybackService } from '../services/playback-service'
 import type { PlaylistService } from '../services/playlist-service'
 import { getWindowState, sendWindowState } from '../window'
@@ -29,6 +30,7 @@ interface IpcContext {
   libraryService: LibraryService
   playbackService: PlaybackService
   playlistService: PlaylistService
+  openRequests: OpenRequestController
 }
 
 const GROUP_VIEWS: readonly LibraryGroupView[] = [
@@ -98,6 +100,13 @@ function parseDirectoryList(value: unknown): string[] {
     throw new Error('Invalid directory list')
   }
   return value.slice(0, 100) as string[]
+}
+
+function parseImportPaths(value: unknown): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new Error('Invalid import path list')
+  }
+  return value.slice(0, 1000) as string[]
 }
 
 function parseTrackFilter(value: unknown): TrackFilter {
@@ -370,7 +379,8 @@ export function registerIpcHandlers({
   appPaths,
   libraryService,
   playbackService,
-  playlistService
+  playlistService,
+  openRequests
 }: IpcContext): void {
   ipcMain.handle(IPC.appInfo, () => ({
     name: APP_PRODUCT_NAME,
@@ -386,6 +396,17 @@ export function registerIpcHandlers({
     isPortable: appPaths.portable,
     isE2E: process.env.BIU_E2E === '1'
   }))
+
+  ipcMain.handle(IPC.appRendererReady, () => {
+    openRequests.setRendererReady(true)
+  })
+
+  ipcMain.handle(IPC.appAcknowledgeOpenRequest, (_event, id: unknown) => {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
+      throw new Error('Invalid open request id')
+    }
+    openRequests.acknowledge(id)
+  })
 
   ipcMain.handle(IPC.configGet, () => configStore.get())
 
@@ -475,6 +496,9 @@ export function registerIpcHandlers({
   })
   ipcMain.handle(IPC.libraryAddDirectories, (_event, value: unknown) =>
     libraryService.addDirectories(parseDirectoryList(value))
+  )
+  ipcMain.handle(IPC.libraryImportPaths, (_event, value: unknown) =>
+    libraryService.importPaths(parseImportPaths(value))
   )
   ipcMain.handle(IPC.libraryGetSummary, () => libraryService.getSummary())
   ipcMain.handle(IPC.libraryGetProgress, () => libraryService.getProgress())
@@ -569,6 +593,12 @@ export function registerIpcHandlers({
     playbackService.playTrack(
       parseTrackId(trackId),
       query === undefined ? undefined : parseTrackQuery(query)
+    )
+  )
+  ipcMain.handle(IPC.playbackPlayTrackIds, (_event, trackIds: unknown, startTrackId: unknown) =>
+    playbackService.playTrackIds(
+      parseIdList(trackIds, 'track id list'),
+      startTrackId === undefined || startTrackId === null ? undefined : parseTrackId(startTrackId)
     )
   )
   ipcMain.handle(

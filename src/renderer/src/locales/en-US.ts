@@ -241,5 +241,20 @@ export const enUS = {
   'settings.dataDirectory': 'Data folder',
   'settings.privacy': 'Local-first · No account · No telemetry',
   'settings.note': 'Changes apply instantly and are saved locally.',
-  'settings.close': 'Close'
+  'settings.close': 'Close',
+  'settings.closeToTray': 'Minimize to tray on close',
+  'settings.closeToTrayHint':
+    'When enabled, closing the main window hides it to the system tray. Use the tray menu to quit fully.',
+  'library.dropTitle': 'Drop to let the music in',
+  'library.dropDescription':
+    'Drop audio files or folders. Drop onto a playlist to add there; otherwise they are imported and played.',
+  'notice.importDone': 'Imported {count} tracks',
+  'notice.importPartial':
+    'Imported {added}; skipped {duplicates} duplicates and {skipped} unsupported paths',
+  'notice.importNothing':
+    'No new tracks; {duplicates} duplicates and {skipped} paths could not be imported',
+  'notice.importFailed': 'Import failed: {message}',
+  'notice.playlistAdded': 'Added to “{name}”: {added} new, {duplicates} duplicates',
+  'queue.addToPlaylist': 'Add to playlist',
+  'playlist.noneForMenu': 'No playlists'
 } satisfies Record<TranslationKey, string>

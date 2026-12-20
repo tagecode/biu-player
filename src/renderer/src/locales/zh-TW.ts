@@ -237,7 +237,19 @@ export const zhTW = {
   'settings.dataDirectory': '資料目錄',
   'settings.privacy': '本地優先 · 無帳號 · 無遙測',
   'settings.note': '所有改動即時生效，並寫入本地設定。',
-  'settings.close': '關閉'
+  'settings.close': '關閉',
+  'settings.closeToTray': '關閉視窗時最小化到系統匣',
+  'settings.closeToTrayHint': '開啟後，關閉主視窗只會隱藏到系統匣；可在系統匣選單中完全結束。',
+  'library.dropTitle': '放手，讓清音入室',
+  'library.dropDescription': '拖入音訊檔案或資料夾；拖到歌單上則加入該歌單，否則匯入並播放。',
+  'notice.importDone': '已匯入 {count} 首曲目',
+  'notice.importPartial':
+    '已匯入 {added} 首；略過 {duplicates} 首重複曲目、{skipped} 個未支援的路徑',
+  'notice.importNothing': '沒有新增曲目；{duplicates} 首重複，{skipped} 個路徑未能匯入',
+  'notice.importFailed': '匯入未完成：{message}',
+  'notice.playlistAdded': '已加入「{name}」：新增 {added} 首，重複 {duplicates} 首',
+  'queue.addToPlaylist': '加入播放清單',
+  'playlist.noneForMenu': '尚無歌單'
 } satisfies Record<TranslationKey, string>
 
 export type ZhCNKeys = keyof typeof zhCN

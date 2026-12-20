@@ -1,10 +1,13 @@
 import { Worker } from 'node:worker_threads'
 import { realpath, stat } from 'node:fs/promises'
+import { dirname, extname } from 'node:path'
 import log from 'electron-log/main'
+import { AUDIO_EXTENSIONS } from '@shared/library'
 import type {
   LibraryDirectory,
   LibraryGroup,
   LibraryGroupView,
+  LibraryImportResult,
   LibrarySummary,
   ScanProgress,
   TrackListResult,
@@ -12,6 +15,7 @@ import type {
 } from '@shared/library'
 import type { Track } from '@shared/types'
 import type { LibraryRepository } from './library-repository'
+import { parseTrackMetadata } from './metadata'
 import type {
   KnownFile,
   ScanRoot,
@@ -29,6 +33,8 @@ interface RootState extends ScanRoot {
 
 type ProgressListener = (progress: ScanProgress) => void
 type ChangedListener = () => void
+
+const AUDIO_EXTENSION_SET = new Set<string>(AUDIO_EXTENSIONS)
 
 const IDLE_PROGRESS: ScanProgress = {
   phase: 'idle',
@@ -100,6 +106,107 @@ export class LibraryService {
     return this.repository.getTrackIds(query)
   }
 
+  async importPaths(paths: string[]): Promise<LibraryImportResult> {
+    if (this.progress.active) {
+      throw new Error('Library scan is already running')
+    }
+
+    const explicitDirectoryIds = new Set<number>()
+    const explicitDirectories: LibraryDirectory[] = []
+    const addedIds = new Set<number>()
+    const duplicateIds = new Set<number>()
+    let filesImported = 0
+    let filesSkipped = 0
+
+    for (const input of paths) {
+      if (typeof input !== 'string' || !input.trim()) {
+        filesSkipped += 1
+        continue
+      }
+
+      let canonical: string
+      let info: Awaited<ReturnType<typeof stat>>
+      try {
+        canonical = await realpath(input)
+        info = await stat(canonical)
+      } catch {
+        filesSkipped += 1
+        continue
+      }
+
+      if (info.isDirectory()) {
+        try {
+          const directory = this.repository.addDirectory(canonical)
+          if (!explicitDirectoryIds.has(directory.id)) {
+            explicitDirectoryIds.add(directory.id)
+            explicitDirectories.push(directory)
+          }
+        } catch (error) {
+          log.warn(`Failed to import directory: ${canonical}`, error)
+          filesSkipped += 1
+        }
+        continue
+      }
+
+      const extension = extname(canonical).slice(1).toLowerCase()
+      if (!info.isFile() || !AUDIO_EXTENSION_SET.has(extension)) {
+        filesSkipped += 1
+        continue
+      }
+
+      try {
+        const directory = this.repository.addDirectory(dirname(canonical))
+        const existed = this.repository.getTrackByPath(canonical)
+        const track = await parseTrackMetadata(directory.id, canonical, info)
+        this.repository.upsertTracks([track])
+        const stored = this.repository.getTrackByPath(canonical)
+        if (stored) {
+          if (existed) duplicateIds.add(stored.id)
+          else addedIds.add(stored.id)
+        }
+        filesImported += 1
+      } catch (error) {
+        log.warn(`Failed to import audio file: ${canonical}`, error)
+        filesSkipped += 1
+      }
+    }
+
+    let scan: ScanProgress | null = null
+    if (explicitDirectoryIds.size > 0) {
+      const beforeIds = new Set<number>()
+      for (const directoryId of explicitDirectoryIds) {
+        for (const trackId of this.repository.getPresentTrackIdsByDirectories([directoryId])) {
+          beforeIds.add(trackId)
+        }
+      }
+      this.startScan([...explicitDirectoryIds])
+      scan = await this.waitForScanCompletion()
+      for (const directoryId of explicitDirectoryIds) {
+        for (const trackId of this.repository.getPresentTrackIdsByDirectories([directoryId])) {
+          if (addedIds.has(trackId) || duplicateIds.has(trackId)) continue
+          if (beforeIds.has(trackId)) duplicateIds.add(trackId)
+          else addedIds.add(trackId)
+        }
+      }
+    }
+
+    const trackIds = new Set<number>([...addedIds, ...duplicateIds])
+
+    if (explicitDirectories.length > 0 || filesImported > 0) {
+      this.emitChanged()
+    }
+
+    return {
+      trackIds: [...trackIds],
+      added: addedIds.size,
+      duplicates: duplicateIds.size,
+      filesImported,
+      filesSkipped,
+      directories: explicitDirectories,
+      scan
+    }
+  }
+
   async addDirectories(paths: string[]): Promise<LibraryDirectory[]> {
     if (this.progress.active) {
       throw new Error('Library scan is already running')
@@ -133,12 +240,17 @@ export class LibraryService {
     this.emitChanged()
   }
 
-  startScan(): ScanProgress {
+  startScan(directoryIds?: number[]): ScanProgress {
     if (this.progress.active) {
       return this.getProgress()
     }
 
-    const directories = this.repository.getDirectories()
+    const allDirectories = this.repository.getDirectories()
+    const directories = directoryIds
+      ? [...new Set(directoryIds)]
+          .map((id) => allDirectories.find((directory) => directory.id === id))
+          .filter((directory): directory is LibraryDirectory => directory !== undefined)
+      : allDirectories
     if (directories.length === 0) {
       this.progress = {
         ...IDLE_PROGRESS,
@@ -359,6 +471,20 @@ export class LibraryService {
 
   private postCommand(command: ScanWorkerCommand): void {
     this.worker?.postMessage(command)
+  }
+
+  private waitForScanCompletion(): Promise<ScanProgress> {
+    if (!this.progress.active) {
+      return Promise.resolve(this.getProgress())
+    }
+    return new Promise((resolve) => {
+      const off = this.onProgress((progress) => {
+        if (!progress.active && progress.phase !== 'idle') {
+          off()
+          resolve(progress)
+        }
+      })
+    })
   }
 
   private emitProgress(): void {

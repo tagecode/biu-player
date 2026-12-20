@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  FilePlus,
   FolderPlus,
   LoaderCircle,
   RefreshCw,
@@ -13,6 +14,7 @@ import {
 import type { LibraryGroup, LibraryGroupView, SortDirection, TrackSortField } from '@shared/library'
 import type { Track } from '@shared/types'
 import { useI18n, type TranslationKey } from '@renderer/lib/i18n'
+import { importPathsWithNotice } from '@renderer/lib/library-actions'
 import { LIBRARY_VIEW_LABEL_KEYS } from '@renderer/lib/views'
 import { useAppStore } from '@renderer/store/app-store'
 import { useLibraryStore } from '@renderer/store/library-store'
@@ -72,6 +74,7 @@ export default function MainPanel(): React.JSX.Element {
   const addDirectories = useLibraryStore((state) => state.addDirectories)
   const initLibrary = useLibraryStore((state) => state.init)
   const playTrack = usePlaybackStore((state) => state.playTrack)
+  const playTrackIds = usePlaybackStore((state) => state.playTrackIds)
 
   const [searchInput, setSearchInput] = useState('')
   const [search, setSearch] = useState('')
@@ -205,6 +208,19 @@ export default function MainPanel(): React.JSX.Element {
     }
   }
 
+  const handleImportFiles = async (): Promise<void> => {
+    try {
+      const paths = await window.biu.dialogs.selectMusicFiles()
+      if (paths.length === 0) return
+      const result = await importPathsWithNotice(paths)
+      if (result && result.trackIds.length > 0) {
+        await playTrackIds(result.trackIds)
+      }
+    } catch (importError) {
+      console.error('Failed to import music files', importError)
+    }
+  }
+
   const handlePlay = (track: Track): void => {
     void playTrack(track.id, {
       search,
@@ -283,6 +299,17 @@ export default function MainPanel(): React.JSX.Element {
                 data-testid="library-search"
               />
             </div>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-9"
+              onClick={() => void handleImportFiles()}
+              disabled={progress.active}
+              data-testid="import-music-files"
+            >
+              <FilePlus className="h-4 w-4" />
+              <span className="hidden sm:inline">{t('library.importFiles')}</span>
+            </Button>
             <Button
               size="sm"
               className="h-9"

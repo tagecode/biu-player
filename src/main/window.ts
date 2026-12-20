@@ -63,7 +63,14 @@ function applyConfiguredWindowState(
   }
 }
 
-export function createMainWindow(configStore: ConfigStore): BrowserWindow {
+export interface CreateMainWindowOptions {
+  isQuitting?: () => boolean
+}
+
+export function createMainWindow(
+  configStore: ConfigStore,
+  options: CreateMainWindowOptions = {}
+): BrowserWindow {
   const config = configStore.get()
   const bounds = restoreBounds(config)
   const mainWindow = new BrowserWindow({
@@ -98,7 +105,13 @@ export function createMainWindow(configStore: ConfigStore): BrowserWindow {
   mainWindow.on('enter-full-screen', () => sendWindowState(mainWindow))
   mainWindow.on('leave-full-screen', () => sendWindowState(mainWindow))
 
-  mainWindow.on('close', () => {
+  mainWindow.on('minimize', () => {
+    if (!options.isQuitting?.() && configStore.get().window.closeToTray) {
+      mainWindow.hide()
+    }
+  })
+
+  mainWindow.on('close', (event) => {
     const normalBounds = mainWindow.getNormalBounds()
     configStore.update({
       window: {
@@ -108,6 +121,10 @@ export function createMainWindow(configStore: ConfigStore): BrowserWindow {
         y: normalBounds.y
       }
     })
+    if (!options.isQuitting?.() && configStore.get().window.closeToTray) {
+      event.preventDefault()
+      mainWindow.hide()
+    }
   })
 
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {

@@ -165,6 +165,7 @@ export default function Sidebar(): React.JSX.Element {
                   aria-current={active ? 'page' : undefined}
                   title={t('playlist.dragHint')}
                   data-testid={`sidebar-playlist-${playlist.id}`}
+                  data-file-drop-playlist={playlist.id}
                   onDragStart={(event) => handleDragStart(event, playlist.id)}
                   onDragOver={(event) => {
                     if (draggingId !== null && draggingId !== playlist.id) {

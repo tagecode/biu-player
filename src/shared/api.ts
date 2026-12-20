@@ -1,8 +1,16 @@
-import type { AppConfig, AppInfo, DeepPartial, PlaybackMode, WindowState } from './types'
+import type {
+  AppConfig,
+  AppInfo,
+  AppOpenRequest,
+  DeepPartial,
+  PlaybackMode,
+  WindowState
+} from './types'
 import type {
   LibraryDirectory,
   LibraryGroup,
   LibraryGroupView,
+  LibraryImportResult,
   LibrarySummary,
   ScanProgress,
   TrackListResult,
@@ -23,6 +31,9 @@ import type {
 export interface BiuApi {
   app: {
     getInfo: () => Promise<AppInfo>
+    markRendererReady: () => Promise<void>
+    acknowledgeOpenRequest: (id: number) => Promise<void>
+    onOpenRequest: (listener: (request: AppOpenRequest) => void) => () => void
   }
   config: {
     get: () => Promise<AppConfig>
@@ -42,9 +53,13 @@ export interface BiuApi {
     selectMusicFolders: () => Promise<string[]>
     selectMusicFiles: () => Promise<string[]>
   }
+  files: {
+    getPathForFile: (file: unknown) => string
+  }
   library: {
     getDirectories: () => Promise<LibraryDirectory[]>
     addDirectories: (paths: string[]) => Promise<LibraryDirectory[]>
+    importPaths: (paths: string[]) => Promise<LibraryImportResult>
     removeDirectory: (id: number) => Promise<void>
     getSummary: () => Promise<LibrarySummary>
     getProgress: () => Promise<ScanProgress>
@@ -76,6 +91,7 @@ export interface BiuApi {
     getState: () => Promise<PlaybackState>
     getQueue: () => Promise<PlaybackQueue>
     playTrack: (trackId: number, query?: TrackQuery) => Promise<PlaybackState>
+    playTrackIds: (trackIds: number[], startTrackId?: number) => Promise<PlaybackState>
     playPlaylistTrack: (
       playlistId: number,
       trackId: number,

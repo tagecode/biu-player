@@ -14,13 +14,13 @@ export interface RunningApp {
 }
 
 const require = createRequire(join(process.cwd(), 'package.json'))
-const electronExecutable = require('electron') as string
+export const electronExecutable = require('electron') as string
 
 export function makeUserDataDir(): string {
   return mkdtempSync(join(tmpdir(), 'biu-player-e2e-'))
 }
 
-export async function launchApp(userDataDir: string): Promise<RunningApp> {
+export function createAppEnv(userDataDir: string): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) env[key] = value
@@ -30,6 +30,11 @@ export async function launchApp(userDataDir: string): Promise<RunningApp> {
   env.BIU_USER_DATA_DIR = userDataDir
   env.BIU_AUDIO_NULL = '1'
   env.BIU_AUDIO_LOG = 'silent'
+  return env
+}
+
+export async function launchApp(userDataDir: string): Promise<RunningApp> {
+  const env = createAppEnv(userDataDir)
 
   const args = process.env.BIU_E2E_NO_SANDBOX === '1' ? ['--no-sandbox'] : []
   const app = await electron.launch({

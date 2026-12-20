@@ -234,5 +234,17 @@ export const zhCN = {
   'settings.dataDirectory': '数据目录',
   'settings.privacy': '本地优先 · 无账号 · 无遥测',
   'settings.note': '所有改动即时生效，并写入本地配置。',
-  'settings.close': '关闭'
+  'settings.close': '关闭',
+  'settings.closeToTray': '关闭窗口时最小化到托盘',
+  'settings.closeToTrayHint': '开启后，关闭主窗口只会隐藏到系统托盘；可在托盘菜单中完全退出。',
+  'library.dropTitle': '松手，让清音入室',
+  'library.dropDescription': '拖入音频文件或文件夹；拖到歌单上则加入该歌单，否则导入并播放。',
+  'notice.importDone': '已导入 {count} 首曲目',
+  'notice.importPartial':
+    '已导入 {added} 首；跳过 {duplicates} 首重复曲目、{skipped} 个未支持的路径',
+  'notice.importNothing': '没有新增曲目；{duplicates} 首重复，{skipped} 个路径未能导入',
+  'notice.importFailed': '导入未完成：{message}',
+  'notice.playlistAdded': '已加入「{name}」：新增 {added} 首，重复 {duplicates} 首',
+  'queue.addToPlaylist': '加入播放列表',
+  'playlist.noneForMenu': '暂无歌单'
 } as const

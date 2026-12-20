@@ -51,6 +51,16 @@ export interface LibrarySummary {
   missing: number
 }
 
+export interface LibraryImportResult {
+  trackIds: number[]
+  added: number
+  duplicates: number
+  filesImported: number
+  filesSkipped: number
+  directories: LibraryDirectory[]
+  scan: ScanProgress | null
+}
+
 export type LibraryGroupView = Exclude<LibraryView, 'songs'>
 
 export type TrackSortField =
