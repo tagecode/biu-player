@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CONFIG, mergeConfig, normalizeConfig, type ConfigIssue } from '@shared/config'
+import type { DeepPartial, AppConfig } from '@shared/types'
 
 describe('config normalization', () => {
   it('deeply merges a patch without mutating the defaults', () => {
@@ -137,5 +138,107 @@ describe('config normalization', () => {
         expect.objectContaining({ path: 'library.excludeHidden', reason: 'invalid-type' })
       ])
     )
+  })
+
+  it('applies every supported patch field in one merge', () => {
+    const next = mergeConfig(DEFAULT_CONFIG, {
+      theme: 'dark',
+      language: 'en-US',
+      layout: {
+        sidebarWidth: 300,
+        lyricsWidth: 400,
+        showSidebar: false,
+        showLyrics: false,
+        libraryView: 'artists'
+      },
+      playback: {
+        volume: 0.4,
+        muted: true,
+        mode: 'shuffle',
+        outputDeviceId: 'device-2'
+      },
+      window: {
+        width: 1400,
+        height: 800,
+        x: 30,
+        y: 40,
+        alwaysOnTop: true,
+        opacity: 0.7,
+        closeToTray: true
+      },
+      library: { excludeHidden: false },
+      lyrics: { syncEnabled: false }
+    })
+
+    expect(next).toMatchObject({
+      theme: 'dark',
+      language: 'en-US',
+      layout: {
+        sidebarWidth: 300,
+        lyricsWidth: 400,
+        showSidebar: false,
+        showLyrics: false,
+        libraryView: 'artists'
+      },
+      playback: {
+        volume: 0.4,
+        muted: true,
+        mode: 'shuffle',
+        outputDeviceId: 'device-2'
+      },
+      window: {
+        width: 1400,
+        height: 800,
+        x: 30,
+        y: 40,
+        alwaysOnTop: true,
+        opacity: 0.7,
+        closeToTray: true
+      },
+      library: { excludeHidden: false },
+      lyrics: { syncEnabled: false }
+    })
+  })
+
+  it('rejects non-object patches and invalid object sections', () => {
+    const issues: ConfigIssue[] = []
+    const merged = mergeConfig(
+      DEFAULT_CONFIG,
+      'not-an-object' as unknown as DeepPartial<AppConfig>,
+      (issue) => issues.push(issue)
+    )
+    expect(merged).toEqual(DEFAULT_CONFIG)
+    expect(issues).toContainEqual(expect.objectContaining({ path: '', reason: 'invalid-type' }))
+
+    issues.length = 0
+    const normalized = normalizeConfig(
+      {
+        layout: 'bad',
+        playback: { volume: Number.NaN, outputDeviceId: 5 },
+        window: { width: 'wide' }
+      },
+      (issue) => issues.push(issue)
+    )
+
+    expect(normalized.layout.sidebarWidth).toBe(DEFAULT_CONFIG.layout.sidebarWidth)
+    expect(normalized.playback.volume).toBe(DEFAULT_CONFIG.playback.volume)
+    expect(normalized.playback.outputDeviceId).toBeNull()
+    expect(normalized.window.width).toBe(DEFAULT_CONFIG.window.width)
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'layout', reason: 'invalid-type' }),
+        expect.objectContaining({ path: 'playback.volume', reason: 'invalid-value' }),
+        expect.objectContaining({ path: 'playback.outputDeviceId', reason: 'invalid-type' }),
+        expect.objectContaining({ path: 'window.width', reason: 'invalid-type' })
+      ])
+    )
+  })
+
+  it('reports a non-object top-level configuration', () => {
+    const issues: ConfigIssue[] = []
+    const normalized = normalizeConfig('bad' as unknown, (issue) => issues.push(issue))
+
+    expect(normalized).toEqual(DEFAULT_CONFIG)
+    expect(issues).toContainEqual(expect.objectContaining({ path: '', reason: 'invalid-type' }))
   })
 })

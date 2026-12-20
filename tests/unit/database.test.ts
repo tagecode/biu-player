@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -66,6 +66,74 @@ describe('DatabaseService', () => {
       expect(second.getDb().pragma('journal_mode', { simple: true })).toBe('wal')
     } finally {
       second.close()
+    }
+  })
+
+  it('quarantines a corrupt database and starts with a fresh schema', () => {
+    const file = makeDatabasePath()
+    writeFileSync(file, 'definitely not a sqlite database')
+
+    const service = new DatabaseService(file)
+    try {
+      expect(service.quarantinedFile).toMatch(/library\.db\.corrupt-\d+$/)
+      expect(existsSync(service.quarantinedFile ?? '')).toBe(true)
+      expect(readFileSync(service.quarantinedFile ?? '', 'utf8')).toBe(
+        'definitely not a sqlite database'
+      )
+      expect(service.getDb().prepare('SELECT COUNT(*) AS count FROM directories').get()).toEqual({
+        count: 0
+      })
+      expect(service.getDb().pragma('user_version', { simple: true })).toBe(1)
+    } finally {
+      service.close()
+    }
+  })
+
+  it('sorts pending migrations and keeps a backup of the previous version', () => {
+    const file = makeDatabasePath()
+    const service = new DatabaseService(file, {
+      migrations: [
+        { version: 2, name: 'second', sql: 'CREATE TABLE second (id INTEGER);' },
+        { version: 1, name: 'first', sql: 'CREATE TABLE first (id INTEGER);' }
+      ]
+    })
+
+    try {
+      expect(existsSync(`${file}.bak-v0`)).toBe(true)
+      expect(service.getDb().pragma('user_version', { simple: true })).toBe(2)
+      const tables = service
+        .getDb()
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .all() as Array<{ name: string }>
+      expect(tables.map((table) => table.name)).toEqual(['first', 'second'])
+    } finally {
+      service.close()
+    }
+  })
+
+  it('restores the previous database when a migration fails', () => {
+    const file = makeDatabasePath()
+    expect(
+      () =>
+        new DatabaseService(file, {
+          migrations: [
+            { version: 1, name: 'broken', sql: 'CREATE TABLE broken (id INTEGER); INVALID SQL;' }
+          ]
+        })
+    ).toThrow()
+
+    expect(existsSync(`${file}.bak-v0`)).toBe(true)
+    const recovered = new DatabaseService(file, { migrations: [] })
+    try {
+      expect(recovered.getDb().pragma('user_version', { simple: true })).toBe(0)
+      expect(
+        recovered
+          .getDb()
+          .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'broken'")
+          .get()
+      ).toEqual({ count: 0 })
+    } finally {
+      recovered.close()
     }
   })
 })

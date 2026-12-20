@@ -35,7 +35,8 @@
     "build:mac": "pnpm run build && electron-builder --mac",
     "build:linux": "pnpm run build && electron-builder --linux",
     "build:engine": "cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release && cmake --build engine/build --config Release",
-    "test:engine": "ctest --test-dir engine/build --output-on-failure"
+    "test:engine": "ctest --test-dir engine/build --output-on-failure",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",

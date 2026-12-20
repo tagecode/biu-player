@@ -53,6 +53,7 @@ const IDLE_PROGRESS: ScanProgress = {
 export interface LibraryServiceOptions {
   workerPath: string
   getExcludeHidden: () => boolean
+  createWorker?: (workerPath: string, workerData: ScanWorkerData) => Worker
 }
 
 export class LibraryService {
@@ -308,7 +309,9 @@ export class LibraryService {
     this.emitProgress()
 
     try {
-      const worker = new Worker(this.options.workerPath, { workerData })
+      const worker = this.options.createWorker
+        ? this.options.createWorker(this.options.workerPath, workerData)
+        : new Worker(this.options.workerPath, { workerData })
       this.worker = worker
       worker.on('message', (message: ScanWorkerMessage) => this.handleMessage(message))
       worker.on('error', (error) => {

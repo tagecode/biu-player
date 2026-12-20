@@ -37,11 +37,16 @@ pnpm lint
 pnpm check:i18n
 pnpm typecheck
 pnpm test:unit
+pnpm test:coverage
 pnpm test:e2e
 pnpm build
 pnpm build:engine
 pnpm test:engine
 ```
+
+## 测试与覆盖率
+
+`pnpm test:coverage` 以 V8 统计核心逻辑层（`src/main/services`、`src/main/security`、`src/main/ipc/validation.ts` 与 `src/shared`）的覆盖率；整体行/语句/函数/分支阈值 60，关键模块（LRC 歌词、路径、排序、迁移、配置、播放模式、IPC 校验等）行阈值 80。HTML 与 LCOV 报告输出到 `coverage/`，CI 会将其作为 artifact 上传。
 
 ## 引擎与许可
 

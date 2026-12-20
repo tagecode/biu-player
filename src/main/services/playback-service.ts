@@ -76,7 +76,8 @@ export class PlaybackService {
     private readonly playlistService: PlaylistService,
     private readonly queueRepository: QueueRepository,
     binaryPath: string,
-    engineEnv?: NodeJS.ProcessEnv
+    engineEnv?: NodeJS.ProcessEnv,
+    engineOverride?: EngineClient
   ) {
     const config = configStore.get()
     this.state = {
@@ -99,21 +100,23 @@ export class PlaybackService {
       log.warn('Failed to restore the playback queue', error)
     }
     this.state.upNextLength = this.upNext.length
-    this.engine = new EngineClient({
-      binaryPath,
-      env: engineEnv,
-      log: (level, message) => {
-        if (level === 'debug') {
-          log.debug(`[engine] ${message}`)
-        } else if (level === 'warn') {
-          log.warn(`[engine] ${message}`)
-        } else if (level === 'error') {
-          log.error(`[engine] ${message}`)
-        } else {
-          log.info(`[engine] ${message}`)
+    this.engine =
+      engineOverride ??
+      new EngineClient({
+        binaryPath,
+        env: engineEnv,
+        log: (level, message) => {
+          if (level === 'debug') {
+            log.debug(`[engine] ${message}`)
+          } else if (level === 'warn') {
+            log.warn(`[engine] ${message}`)
+          } else if (level === 'error') {
+            log.error(`[engine] ${message}`)
+          } else {
+            log.info(`[engine] ${message}`)
+          }
         }
-      }
-    })
+      })
     this.attachEngineEvents()
   }
 
