@@ -90,7 +90,7 @@ pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
 ### 平台打包验证
 
 - `.github/workflows/windows-installer.yml` 在 `windows-latest` 上打包 stub 引擎应用并运行 `scripts/validate-windows-installer.ps1`，覆盖静默安装/升级/卸载、文件关联、开机启动、便携模式不写注册表与 `--hidden` 启动；日志报告作为 artifact 上传。
-- `.github/workflows/linux-package-smoke.yml` 为手动工作流：下载指定 `release.yml` dry-run 的 `biuplayer-linux-x64` artifact 后，在 Ubuntu 20.04/22.04/24.04、Debian 11 容器中安装并启动 deb，在 Fedora 40 中安装并启动 rpm，并在 Ubuntu 22.04 中运行 AppImage（解包模式）。
+- `.github/workflows/linux-package-smoke.yml` 为手动工作流：下载指定 `release.yml` dry-run 的 `biuplayer-linux-x64` artifact 后，在 Ubuntu 20.04/22.04/24.04、Debian 11 容器中安装并启动 deb，在 Fedora 40 中安装并启动 rpm，并在 Ubuntu 22.04 中运行 AppImage（解包模式）。Debian 11 已 EOL，脚本在 bullseye 容器中改用 `archive.debian.org` 归档源；AppImage 以 Electron 进程存活判断，避免解包包装器 PID 退出造成误判。
 - `.github/workflows/release.yml` 的 `workflow_dispatch` 用于构建三平台 dry-run（release job 在非 tag 时跳过）；推送 `v*` tag 时额外生成校验和、attestation 与 draft Release。
 - macOS 打包与启动、真实音频设备、显示与缩放、Windows 10 实机、三平台 RC 人工清单见 T3-09 与 `docs/Acceptance-0.1.0.md`；其余 CI 覆盖见 `docs/SecurityAudit.md`。
 
