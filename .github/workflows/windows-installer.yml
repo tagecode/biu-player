@@ -67,6 +67,29 @@ jobs:
           }
           & ./scripts/validate-windows-installer.ps1 -SetupPath $setup.FullName -PortablePath $portable.FullName
 
+      - name: Show validation report
+        if: always()
+        shell: pwsh
+        run: |
+          $reportPath = 'dist/windows-installer-validation.json'
+          if (-not (Test-Path -LiteralPath $reportPath)) {
+            Write-Output '::error title=Validation report::dist/windows-installer-validation.json was not created'
+            return
+          }
+          $report = Get-Content -Raw -LiteralPath $reportPath | ConvertFrom-Json
+          foreach ($check in @($report.checks)) {
+            if ($null -eq $check) { continue }
+            if (-not $check.passed) {
+              $detail = if ($null -eq $check.detail) { '' } else { [string]$check.detail }
+              Write-Output "::error title=$($check.name)::$detail"
+            }
+          }
+          if ($report.message) {
+            Write-Output "::error title=Windows installer validation::$($report.message)"
+          }
+          $summary = "## Windows installer validation`n`n" + (Get-Content -Raw -LiteralPath $reportPath) + "`n"
+          $summary | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+
       - name: Upload validation report
         if: always()
         uses: actions/upload-artifact@v4
