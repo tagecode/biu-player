@@ -63,18 +63,30 @@ export function parseSearch(value: unknown): string {
   return value.slice(0, 500)
 }
 
-export function parseDirectoryList(value: unknown): string[] {
-  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
-    throw new Error('Invalid directory list')
+const MAX_PATH_LENGTH = 4096
+
+function parsePathList(value: unknown, message: string, maxItems: number): string[] {
+  if (
+    !Array.isArray(value) ||
+    value.some(
+      (item) =>
+        typeof item !== 'string' ||
+        item.length === 0 ||
+        item.length > MAX_PATH_LENGTH ||
+        item.includes('\0')
+    )
+  ) {
+    throw new Error(message)
   }
-  return value.slice(0, 100) as string[]
+  return value.slice(0, maxItems) as string[]
+}
+
+export function parseDirectoryList(value: unknown): string[] {
+  return parsePathList(value, 'Invalid directory list', 100)
 }
 
 export function parseImportPaths(value: unknown): string[] {
-  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
-    throw new Error('Invalid import path list')
-  }
-  return value.slice(0, 1000) as string[]
+  return parsePathList(value, 'Invalid import path list', 1000)
 }
 
 export function parseTrackFilter(value: unknown): TrackFilter {

@@ -1,7 +1,19 @@
 import { resolve } from 'path'
 import { defineConfig } from 'electron-vite'
+import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
+
+const developmentCspPlugin = (): Plugin => ({
+  name: 'biu-development-csp',
+  apply: 'serve',
+  transformIndexHtml(html) {
+    return html.replace(
+      "connect-src 'none'",
+      "connect-src 'self' ws://localhost:* http://localhost:*"
+    )
+  }
+})
 
 export default defineConfig({
   main: {
@@ -33,6 +45,6 @@ export default defineConfig({
         '@shared': resolve('src/shared')
       }
     },
-    plugins: [react(), tailwindcss()]
+    plugins: [react(), tailwindcss(), developmentCspPlugin()]
   }
 })

@@ -2,3 +2,5 @@ nodeLinker: hoisted
 shamefullyHoist: true
 allowBuilds:
   electron-winstaller: true
+overrides:
+  tar: 8.1.10

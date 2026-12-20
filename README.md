@@ -18,6 +18,7 @@
 - [原生模块与架构决策](docs/NativeModules.md)
 - [产品想法](docs/Idea.md)
 - [测试计划](docs/TestPlan.md)
+- [安全审计](docs/SecurityAudit.md)
 
 ## 环境
 
@@ -36,6 +37,9 @@ pnpm dev
 ```bash
 pnpm lint
 pnpm check:i18n
+pnpm audit:network
+pnpm audit:deps
+pnpm audit:licenses
 pnpm typecheck
 pnpm test:unit
 pnpm test:coverage

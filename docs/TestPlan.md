@@ -1,6 +1,6 @@
 # BiuPlayer 测试计划（MVP）
 
-本文档记录 `0.1.0` 测试分层、E2E 场景矩阵、固定夹具、失败产物与复现方式。任务卡见 [Mvp.md](Mvp.md) 的 T3-01、T3-02；完整需求见 [Prd.md](Prd.md)。
+本文档记录 `0.1.0` 测试分层、E2E 场景矩阵、固定夹具、失败产物与复现方式。任务卡见 [Mvp.md](Mvp.md) 的 T3-01、T3-02；完整需求见 [Prd.md](Prd.md)，安全审计结论见 [SecurityAudit.md](SecurityAudit.md)。
 
 ## 1. 测试分层与当前基线
 
@@ -13,9 +13,9 @@
 
 最近一次本地基线（macOS，2026-12-21）：
 
-- Vitest：22 个文件、125 项通过；核心逻辑整体 84.8% statements / 86.22% lines。
+- Vitest：24 个文件、129 项通过；核心逻辑整体 85.63% statements / 87.03% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
-- E2E：29 项通过（含新增的 `core-smoke.spec.ts`）。
+- E2E：30 项通过，含核心路径与新增安全回归。
 
 > 数字随测试补充会变化；以 CI 和本地命令输出为准。
 
@@ -47,7 +47,7 @@ E2E 启动方式见 [helpers.ts](../tests/e2e/helpers.ts)：
 | 设置中心、重置、设备与诊断                                            | `settings.spec.ts`、`audio-devices.spec.ts`、`diagnostics.spec.ts` | 设置导航、主题/重置/默认值、空输出设备切换、诊断包导出与崩溃提示                                                                |
 | 单实例/外部文件打开                                                   | `open-files.spec.ts`                                               | 启动第二个 Electron 进程并转发 `--play` / `--enqueue`                                                                           |
 | 托盘、关闭到托盘                                                      | `tray.spec.ts`                                                     | 通过 UI 切换 close-to-tray；验证窗口关闭后进程仍存活                                                                            |
-| 网络离线与安全                                                        | `network-security.spec.ts`                                         | 渲染层 fetch 外网被拒绝；本地资源仍可加载                                                                                       |
+| 网络离线与安全                                                        | `network-security.spec.ts`                                         | 渲染层 fetch 外网被拒绝；权限拒绝、CSP 拦截 inline script、危险 popup/导航被阻断                                                |
 | 性能预算                                                              | `performance.spec.ts`                                              | 100,000 曲库 + 播放中滚动采样；记录引擎/Electron CPU、内存、帧间隔与 long task（阈值见测试与 [Performance.md](Performance.md)） |
 
 ### 失败产物与 trace
@@ -72,7 +72,7 @@ pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
 
 1. 安装依赖与 Xvfb/Playwright Chromium 运行库。
 2. 构建 C++ 引擎并执行 `ctest`。
-3. 运行 ESLint、i18n 源扫描、网络审计、许可证审计、TypeScript 类型检查。
+3. 运行 ESLint、i18n 源扫描、网络审计、依赖审计、许可证审计、TypeScript 类型检查。
 4. 运行 `pnpm test:coverage`，始终上传 `coverage-report`。
 5. 运行 `pnpm build` 和 `xvfb-run -a pnpm exec playwright test`。
 6. E2E 失败时上传 `test-results/`。

@@ -61,6 +61,15 @@ describe('IPC path list validation', () => {
     expect(() => parseImportPaths({})).toThrow('Invalid import path list')
     expect(() => parseImportPaths([null])).toThrow('Invalid import path list')
   })
+
+  it('rejects empty, NUL-containing and overlong paths', () => {
+    const overlong = `/${'a'.repeat(4096)}`
+    for (const badPath of ['', 'music\0.mp3', overlong]) {
+      expect(() => parseDirectoryList([badPath])).toThrow('Invalid directory list')
+      expect(() => parseImportPaths([badPath])).toThrow('Invalid import path list')
+    }
+    expect(parseDirectoryList([`/${'a'.repeat(4095)}`])).toHaveLength(1)
+  })
 })
 
 describe('IPC track filter and id validation', () => {

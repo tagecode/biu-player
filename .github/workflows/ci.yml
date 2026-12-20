@@ -49,6 +49,9 @@ jobs:
       - name: License audit
         run: pnpm run audit:licenses
 
+      - name: Dependency audit
+        run: pnpm run audit:deps
+
       - name: Typecheck
         run: pnpm run typecheck
 
