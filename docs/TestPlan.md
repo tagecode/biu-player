@@ -11,7 +11,7 @@
 | 覆盖率门槛          | Vitest + V8 coverage  | `pnpm test:coverage` | 核心逻辑整体阈值 60；关键模块行覆盖 80（`vitest.config.mts`）                                                                                             |
 | 桌面 E2E            | Playwright + Electron | `pnpm test:e2e`      | 真实 Electron 窗口、IPC、SQLite、引擎子进程、无头音频（null 后端）、虚拟滚动与本地文件                                                                    |
 | 性能基准            | Playwright + Electron | `pnpm run benchmark` | 打包产物启动、空闲/播放内存、搜索、十万曲库滚动、播放 CPU、一万文件扫描；原始 JSON 写入 `docs/benchmarks/`                                                |
-| 长稳测试            | Playwright + Electron | `pnpm run soak`      | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.jsonl`（采样）与结束后 `.json`（汇总）                    |
+| 长稳测试            | Playwright + Electron | `pnpm run soak`      | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.jsonl`（采样）与结束后 `.json`（汇总）            |
 
 最近一次本地基线（macOS，2026-12-21）：
 
