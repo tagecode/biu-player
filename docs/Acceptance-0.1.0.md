@@ -7,24 +7,26 @@
 ## 1. 基线与环境
 
 - 主开发机：macOS x64（Intel，16 GB）；Node 24.21.0；pnpm 11.28.5；Electron 44.13.3。
-- 候选代码：`main` 的 `b6c0c04`（PR #7 文档合并后）；本记录已并入 F-LIB-02 的 10 万文件扫描基准。产品代码与 `2c54852` 等价，之后仅新增测试/文档。记录最后更新时阻塞项为 tag 触发的正式 release 与人工 RC。
+- 候选代码：`main` 的 `63181b2`（PR #8 合并后，也是 `v0.1.0` tag 指向的提交）；产品代码与 `2c54852` 等价，之后仅新增测试/文档。`v0.1.0` tag 已触发 release 并生成 draft，等待人工 RC、8 小时 soak 后发布。
 - 密钥/签名：无 Apple Developer ID、无 Windows EV 证书；macOS 未签名、未公证。安装指引见 `docs/UserGuide.md`。
 
 ## 2. 自动化与构建证据
 
-| 项目               | 结果                                                                               | 证据                                                                                                      |
-| ------------------ | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| 单元测试           | 25 个文件、134 项通过                                                              | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`                                                     |
-| 覆盖率             | 语句 85.55%，行 86.94%；关键模块门槛 80%                                           | `coverage-report` artifact                                                                                |
-| E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）                                         | `pnpm exec playwright test`；`tests/e2e`                                                                  |
-| 引擎测试           | ctest 2/2 通过（decoder 72 检查 + 端到端）                                         | `pnpm run test:engine`                                                                                    |
-| Windows 安装器验证 | 178 项检查通过                                                                     | `.github/workflows/windows-installer.yml`；main run `50690531360`（`2c54852`）；PR 分支 run `50683952487` |
-| Release dry-run    | Windows/macOS x64/macOS arm64/Linux x64 四平台构建成功；非 tag 时 release job 跳过 | `.github/workflows/release.yml`；main run `50690511952`                                                   |
-| 性能基准           | macOS x64 打包基线通过；详见 `docs/Performance.md`                                 | `benchmark.spec.ts` / `soak.spec.ts`                                                                      |
-| 10 万文件扫描      | 100,000 文件入库、errors=0、33.19s；暂停/恢复 302ms；最大帧间隔 87.9ms（开发构建） | `docs/benchmarks/scan-100000-darwin-x64.json`；`tests/benchmark/benchmark.spec.ts`                        |
-| 8 小时长稳         | **运行中**（`docs/benchmarks/soak-darwin-x64.jsonl`）                              | 后台 soak job；完成后补录                                                                                 |
-| Linux 包冒烟       | 5 个作业通过：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage             | `.github/workflows/linux-package-smoke.yml`；main run `50692476256`（PR 分支 run `50691816472`）          |
-| 分支保护           | `quality` 必需、strict、PR 必需、0 审批、对话解决、`enforce_admins=true`           | GitHub repository settings                                                                                |
+| 项目               | 结果                                                                               | 证据                                                                                                          |
+| ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 单元测试           | 25 个文件、134 项通过                                                              | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`                                                         |
+| 覆盖率             | 语句 85.55%，行 86.94%；关键模块门槛 80%                                           | `coverage-report` artifact                                                                                    |
+| E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）                                         | `pnpm exec playwright test`；`tests/e2e`                                                                      |
+| 引擎测试           | ctest 2/2 通过（decoder 72 检查 + 端到端）                                         | `pnpm run test:engine`                                                                                        |
+| Windows 安装器验证 | 178 项检查通过                                                                     | `.github/workflows/windows-installer.yml`；main run `50690531360`（`2c54852`）；PR 分支 run `50683952487`     |
+| Release dry-run    | Windows/macOS x64/macOS arm64/Linux x64 四平台构建成功；非 tag 时 release job 跳过 | `.github/workflows/release.yml`；main run `50690511952`                                                       |
+| Release tag        | `v0.1.0` tag → 四平台构建成功 → draft release 创建                                 | `.github/workflows/release.yml`；run `50696049984`；draft `v0.1.0`（9 资产）                                  |
+| Release 校验       | 7 个平台包校验和与 Artifact Attestation 均通过；`SHA256SUMS` 与 manifest 一致      | 下载全部资产后执行 `shasum -a 256 -c SHA256SUMS` 与 `gh attestation verify <file> --repo tagecode/biu-player` |
+| 性能基准           | macOS x64 打包基线通过；详见 `docs/Performance.md`                                 | `benchmark.spec.ts` / `soak.spec.ts`                                                                          |
+| 10 万文件扫描      | 100,000 文件入库、errors=0、33.19s；暂停/恢复 302ms；最大帧间隔 87.9ms（开发构建） | `docs/benchmarks/scan-100000-darwin-x64.json`；`tests/benchmark/benchmark.spec.ts`                            |
+| 8 小时长稳         | **运行中**（`docs/benchmarks/soak-darwin-x64.jsonl`）                              | 后台 soak job；完成后补录                                                                                     |
+| Linux 包冒烟       | 5 个作业通过：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage             | `.github/workflows/linux-package-smoke.yml`；main run `50692476256`（PR 分支 run `50691816472`）              |
+| 分支保护           | `quality` 必需、strict、PR 必需、0 审批、对话解决、`enforce_admins=true`           | GitHub repository settings                                                                                    |
 
 ## 3. P0 逐项验收清单
 
@@ -76,14 +78,14 @@
 | F-SET-06  | 关于页         | 通过   | `settings.spec.ts`（版本/运行时/许可）                                                                                |
 | F-I18N-01 | 多语言         | 通过   | `locales.test.ts`、`i18n.spec.ts`、`check-i18n` 与 `i18n-scan.test.ts`                                                |
 | F-NET-04  | 隐私保证       | 通过   | `network-security.spec.ts`、`network-guard.test.ts`、`audit:network`                                                  |
-| F-REL-01  | CI 构建矩阵    | 待发布 | `release.yml` tag 触发四平台矩阵；dry-run 已成功，**tag 触发待 release**                                              |
+| F-REL-01  | CI 构建矩阵    | 通过   | `.github/workflows/release.yml`；`v0.1.0` tag run `50696049984` 四平台构建全部成功                                    |
 | F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）                                                       |
 | F-REL-03  | Windows 安装版 | 通过   | 178 项检查覆盖安装/升级/卸载、文件关联、开机启动与清理                                                                |
 | F-REL-04  | macOS 分发包   | 通过   | 构建矩阵产出 Intel/Apple Silicon dmg；`UserGuide.md` 未签名/去隔离说明                                                |
 | F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（main run `50692476256`）                 |
 | F-REL-06  | 产物命名       | 通过   | dry-run artifacts 含版本/平台/架构；draft release 命名脚本                                                            |
-| F-REL-07  | 校验与溯源     | 待发布 | `SHA256SUMS`/attestation 在 release job 实现，需 tag 验证                                                             |
-| F-REL-08  | 发布流程       | 待发布 | `release.yml` 生成 draft Release；发布/撤回流程待 tag 后演练                                                          |
+| F-REL-07  | 校验与溯源     | 通过   | 7 个平台资产校验和与 `gh attestation verify` 均通过；`SHA256SUMS`/`release-manifest.json` 已核对                      |
+| F-REL-08  | 发布流程       | 待发布 | `v0.1.0` draft 已生成，人工确认、发布与撤回流程待执行                                                                 |
 | F-REL-10  | CI 质量门      | 通过   | PR quality 通过；分支保护必需检查已启用                                                                               |
 | F-QA-01   | 日志           | 通过   | `diagnostics.test.ts`、`diagnostics.spec.ts`（分级/轮转/导出/脱敏）                                                   |
 | F-QA-02   | 崩溃处理       | 通过   | `crash-tracker.test.ts`、启动提示与诊断导出                                                                           |
@@ -103,12 +105,12 @@
 | US-06 | 通过   | 同名歌词、逐行同步、点击跳转、编码；`lyrics.spec.ts`                                                            |
 | US-07 | 通过   | 宋韵浅/深主题、首次启动宋式美学、主题令牌；`ThemeDesign.md`                                                     |
 | US-08 | 通过   | 便携数据目录、便携标记、单实例；Windows 安装器验证与 `open-files.spec.ts`                                       |
-| US-09 | 待发布 | 三平台矩阵与产物已 dry-run；tag → checksums/attestation → draft release 未正式演练                              |
+| US-09 | 待发布 | `v0.1.0` tag 已构建四平台并生成 draft；checksums/attestation 已验证；人工确认后发布                             |
 | US-10 | 通过   | 零后台请求与安全基线测试、依赖审计                                                                              |
 
 ## 5. 未关闭项
 
-1. **F-REL-01/07/08（tag 与发布）**：需在候选提交上打 `v0.1.0` tag，验证矩阵、`SHA256SUMS`、attestation、draft Release、撤回流程；发布需人工确认。
+1. **F-REL-08（发布确认）**：`v0.1.0` tag 已触发构建并生成 draft，`SHA256SUMS`、attestation 已验证；需在人工 RC 后发布并验证撤回流程。
 2. **F-AUD-04（真实设备热插拔）**：枚举/切换/回退逻辑与单测/安装器验证已具备，实体 USB DAC/蓝牙/系统切换的 RC 清单未执行。
 3. **F-UI-08（多屏/缩放/拖拽/置顶/透明度）**：实现和配置存在，多屏、系统缩放、真实窗口拖拽需人工 RC。
 4. **8 小时 soak**：后台任务运行中；完成后需把样本数、内存漂移与无崩溃结果补入 `docs/Performance.md` 和本记录。
@@ -116,7 +118,7 @@
 
 ## 6. T3-09 结论
 
-- **T3-09 尚未关闭**：53 项 P0 中已具备实现与自动/构建证据的有 48 项；上述 5 条仍为 T3-09 的关闭项。
-- 未发现阻断级/严重级代码缺陷；T3-10（缓冲区与发布）尚未开始。
+- **T3-09 尚未关闭**：53 项 P0 中已具备实现与自动/构建证据的有 50 项（F-REL-01/07 已随 tag/draft 校验关闭）；F-REL-08、F-AUD-04、F-UI-08 三项 P0，以及 8 小时 soak、人工 RC 仍为 T3-09 的关闭项。
+- 未发现阻断级/严重级代码缺陷；T3-10（缓冲区与发布）进行中：`v0.1.0` tag/draft 已生成并校验，待人工 RC、soak 与正式发布。
 
 更新约定：关闭每一项后同步更新 §3 的 P0 表、§4 的 US 表、`docs/TestPlan.md` 与 `docs/Performance.md`，并在 PR 中附上对应 CI/运行链接。
