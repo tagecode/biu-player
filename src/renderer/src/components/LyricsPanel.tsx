@@ -76,19 +76,6 @@ export default function LyricsPanel(): React.JSX.Element {
     }
   }, [trackId])
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDisplayPositionMs(positionMs), 0)
-    return () => window.clearTimeout(timer)
-  }, [positionMs, trackId])
-
-  useEffect(() => {
-    if (status !== 'playing' || !config.lyrics.syncEnabled) return
-    const timer = window.setInterval(() => {
-      setDisplayPositionMs((value) => value + 50)
-    }, 50)
-    return () => window.clearInterval(timer)
-  }, [status, config.lyrics.syncEnabled])
-
   const state = trackId !== null && trackState?.trackId === trackId ? trackState : null
   const loading = trackId !== null && state === null
   const hasError = Boolean(state?.failed || state?.result?.error)
@@ -99,6 +86,20 @@ export default function LyricsPanel(): React.JSX.Element {
     : -1
   const showLyrics =
     trackId !== null && !loading && !hasError && lines.length > 0 && Boolean(result)
+
+  useEffect(() => {
+    if (!showLyrics) return
+    const timer = window.setTimeout(() => setDisplayPositionMs(positionMs), 0)
+    return () => window.clearTimeout(timer)
+  }, [positionMs, trackId, showLyrics])
+
+  useEffect(() => {
+    if (status !== 'playing' || !config.lyrics.syncEnabled || !showLyrics) return
+    const timer = window.setInterval(() => {
+      setDisplayPositionMs((value) => value + 50)
+    }, 50)
+    return () => window.clearInterval(timer)
+  }, [status, config.lyrics.syncEnabled, showLyrics])
 
   useEffect(() => {
     if (!config.lyrics.syncEnabled || activeIndex < 0) return

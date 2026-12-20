@@ -67,7 +67,7 @@ export default function MainPanel(): React.JSX.Element {
 
   const directories = useLibraryStore((state) => state.directories)
   const summary = useLibraryStore((state) => state.summary)
-  const progress = useLibraryStore((state) => state.progress)
+  const scanning = useLibraryStore((state) => state.progress.active)
   const revision = useLibraryStore((state) => state.revision)
   const libraryInitialized = useLibraryStore((state) => state.initialized)
   const libraryError = useLibraryStore((state) => state.error)
@@ -304,7 +304,7 @@ export default function MainPanel(): React.JSX.Element {
               variant="outline"
               className="h-9"
               onClick={() => void handleImportFiles()}
-              disabled={progress.active}
+              disabled={scanning}
               data-testid="import-music-files"
             >
               <FilePlus className="h-4 w-4" />
@@ -314,7 +314,7 @@ export default function MainPanel(): React.JSX.Element {
               size="sm"
               className="h-9"
               onClick={() => void handleAddFolder()}
-              disabled={progress.active}
+              disabled={scanning}
               data-testid="add-music-folder"
             >
               <FolderPlus className="h-4 w-4" />
@@ -358,7 +358,7 @@ export default function MainPanel(): React.JSX.Element {
             ) : null}
           </div>
         ) : emptyLibrary ? (
-          <EmptyLibrary onAddFolder={() => void handleAddFolder()} disabled={progress.active} />
+          <EmptyLibrary onAddFolder={() => void handleAddFolder()} disabled={scanning} />
         ) : showTracks ? (
           <>
             <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
