@@ -164,6 +164,7 @@ export const enUS = {
   'player.idleArtist': 'Choose a song from your library',
   'player.play': 'Play',
   'player.pause': 'Pause',
+  'player.stop': 'Stop',
   'player.previous': 'Previous',
   'player.next': 'Next',
   'player.shuffle': 'Shuffle',
