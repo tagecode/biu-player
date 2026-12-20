@@ -1,0 +1,77 @@
+name: Windows installer validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/windows-installer.yml
+      - build/installer.nsh
+      - build/portable.flag
+      - electron-builder.yml
+      - package.json
+      - pnpm-lock.yaml
+      - scripts/validate-windows-installer.ps1
+      - src/main/index.ts
+      - src/main/services/app-paths.ts
+      - src/main/window.ts
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Create stub audio engine for packaging
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path engine/build-static | Out-Null
+          Set-Content -Path engine/build-static/biu-audio-engine.exe -Value 'stub' -Encoding ascii
+
+      - name: Build application
+        run: pnpm run build
+
+      - name: Package Windows installer and portable zip
+        run: pnpm exec electron-builder --win --x64 --publish never
+
+      - name: Validate installer, uninstaller and portable build
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem dist -Filter 'BiuPlayer_*_win64_setup.exe' | Select-Object -First 1
+          $portable = Get-ChildItem dist -Filter 'BiuPlayer_*_win64_portable.zip' | Select-Object -First 1
+          if ($null -eq $setup -or $null -eq $portable) {
+            throw 'Missing Windows packaging artifacts'
+          }
+          & ./scripts/validate-windows-installer.ps1 -SetupPath $setup.FullName -PortablePath $portable.FullName
+
+      - name: Upload validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer-validation
+          path: dist/windows-installer-validation.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -136,6 +136,7 @@ Var BiuParams
   !insertmacro BiuCleanupExt "aif"
   !insertmacro BiuCleanupExt "aifc"
   DeleteRegKey SHELL_CONTEXT "${BIU_ASSOC_BACKUP_KEY}"
+  DeleteRegKey /ifempty SHELL_CONTEXT "Software\BiuPlayer"
 !macroend
 
 !macro BiuSetAutoStart
