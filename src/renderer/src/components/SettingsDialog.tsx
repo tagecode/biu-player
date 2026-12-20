@@ -289,6 +289,38 @@ export default function SettingsDialog(): React.JSX.Element {
     }
   }
 
+  const applyExcludedDirectories = async (next: string[]): Promise<void> => {
+    if (progress.active || libraryBusy) return
+    setLibraryError(null)
+    setLibraryBusy(true)
+    try {
+      await updateConfig({ library: { excludeDirectories: next } })
+      if (directories.length > 0) await startScan()
+    } catch (error) {
+      setLibraryError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setLibraryBusy(false)
+    }
+  }
+
+  const handleAddExcludedDirectory = async (): Promise<void> => {
+    if (progress.active || libraryBusy) return
+    try {
+      const paths = await window.biu.dialogs.selectMusicFolders()
+      if (paths.length === 0) return
+      const next = Array.from(new Set([...config.library.excludeDirectories, ...paths]))
+      await applyExcludedDirectories(next)
+    } catch (error) {
+      setLibraryError(error instanceof Error ? error.message : String(error))
+    }
+  }
+
+  const handleRemoveExcludedDirectory = async (path: string): Promise<void> => {
+    await applyExcludedDirectories(
+      config.library.excludeDirectories.filter((entry) => entry !== path)
+    )
+  }
+
   useEffect(() => {
     if (!settingsOpen) return
     let active = true
@@ -866,6 +898,65 @@ export default function SettingsDialog(): React.JSX.Element {
                         />
                       </div>
                     </SettingRow>
+                  </div>
+
+                  <div
+                    className="mt-3 rounded-[3px] border border-line/80 bg-surface/30 p-3"
+                    data-testid="settings-excluded-directories"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-[12px] text-ink">
+                          {t('settings.libraryExcludeDirectories')}
+                        </p>
+                        <p className="mt-1 text-[10px] leading-5 text-muted">
+                          {t('settings.libraryExcludeDirectoriesHint')}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => void handleAddExcludedDirectory()}
+                        disabled={progress.active || libraryBusy}
+                        data-testid="settings-add-excluded-directory"
+                      >
+                        <FolderPlus className="h-3.5 w-3.5" />
+                        {t('settings.libraryExcludeAdd')}
+                      </Button>
+                    </div>
+
+                    {config.library.excludeDirectories.length === 0 ? (
+                      <p className="mt-3 text-[10px] leading-5 text-muted">
+                        {t('settings.libraryExcludeEmpty')}
+                      </p>
+                    ) : (
+                      <ul className="mt-3 space-y-2" data-testid="settings-excluded-list">
+                        {config.library.excludeDirectories.map((path) => (
+                          <li
+                            key={path}
+                            className="flex items-center gap-3 rounded-[3px] border border-line/70 bg-surface/40 px-2.5 py-2"
+                          >
+                            <span
+                              className="min-w-0 flex-1 truncate font-mono text-[11px] text-ink"
+                              title={path}
+                            >
+                              {path}
+                            </span>
+                            <button
+                              type="button"
+                              className="rounded-[2px] p-1 text-muted transition-colors hover:bg-accent/10 hover:text-accent disabled:opacity-40"
+                              aria-label={t('settings.libraryExcludeRemove')}
+                              title={t('settings.libraryExcludeRemove')}
+                              onClick={() => void handleRemoveExcludedDirectory(path)}
+                              disabled={progress.active || libraryBusy}
+                              data-testid="settings-remove-excluded"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
 
                   {libraryError ? (

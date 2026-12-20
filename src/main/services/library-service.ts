@@ -1,6 +1,7 @@
 import { Worker } from 'node:worker_threads'
+import { realpathSync } from 'node:fs'
 import { realpath, stat } from 'node:fs/promises'
-import { dirname, extname } from 'node:path'
+import { dirname, extname, resolve } from 'node:path'
 import log from 'electron-log/main'
 import { AUDIO_EXTENSIONS } from '@shared/library'
 import type {
@@ -53,6 +54,7 @@ const IDLE_PROGRESS: ScanProgress = {
 export interface LibraryServiceOptions {
   workerPath: string
   getExcludeHidden: () => boolean
+  getExcludeDirectories: () => string[]
   createWorker?: (workerPath: string, workerData: ScanWorkerData) => Worker
 }
 
@@ -241,6 +243,17 @@ export class LibraryService {
     this.emitChanged()
   }
 
+  private resolveExcludedDirectories(): string[] {
+    return this.options.getExcludeDirectories().flatMap((directory) => {
+      if (!directory.trim()) return []
+      try {
+        return [realpathSync(directory)]
+      } catch {
+        return [resolve(directory)]
+      }
+    })
+  }
+
   startScan(directoryIds?: number[]): ScanProgress {
     if (this.progress.active) {
       return this.getProgress()
@@ -290,7 +303,8 @@ export class LibraryService {
 
     const workerData: ScanWorkerData = {
       roots,
-      excludeHidden: this.options.getExcludeHidden()
+      excludeHidden: this.options.getExcludeHidden(),
+      excludeDirectories: this.resolveExcludedDirectories()
     }
     this.finished = false
     this.progress = {

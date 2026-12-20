@@ -234,6 +234,32 @@ describe('config normalization', () => {
     )
   })
 
+  it('normalizes and merges excluded directories', () => {
+    const issues: ConfigIssue[] = []
+    const normalized = normalizeConfig(
+      {
+        library: {
+          excludeDirectories: [' /music/live ', '/music/live', '', 3]
+        }
+      },
+      (issue) => issues.push(issue)
+    )
+
+    expect(normalized.library.excludeDirectories).toEqual(['/music/live'])
+    expect(issues).toContainEqual(
+      expect.objectContaining({
+        path: 'library.excludeDirectories[3]',
+        reason: 'invalid-type'
+      })
+    )
+
+    const merged = mergeConfig(DEFAULT_CONFIG, {
+      library: { excludeDirectories: ['/music/private'] }
+    })
+    expect(merged.library.excludeDirectories).toEqual(['/music/private'])
+    expect(DEFAULT_CONFIG.library.excludeDirectories).toEqual([])
+  })
+
   it('reports a non-object top-level configuration', () => {
     const issues: ConfigIssue[] = []
     const normalized = normalizeConfig('bad' as unknown, (issue) => issues.push(issue))

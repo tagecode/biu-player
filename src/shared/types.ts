@@ -64,6 +64,7 @@ export interface AppConfig {
   }
   library: {
     excludeHidden: boolean
+    excludeDirectories: string[]
   }
   lyrics: {
     syncEnabled: boolean

@@ -261,7 +261,8 @@ app.whenReady().then(() => {
       new LibraryRepository(databaseService.getDb()),
       {
         workerPath,
-        getExcludeHidden: () => activeConfigStore.get().library.excludeHidden
+        getExcludeHidden: () => activeConfigStore.get().library.excludeHidden,
+        getExcludeDirectories: () => activeConfigStore.get().library.excludeDirectories
       }
     )
     libraryService = activeLibraryService

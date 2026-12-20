@@ -11,6 +11,7 @@ export interface KnownFile {
 export interface ScanWorkerData {
   roots: Array<ScanRoot & { knownFiles: Record<string, KnownFile> }>
   excludeHidden: boolean
+  excludeDirectories: string[]
 }
 
 export interface ScannedTrack {

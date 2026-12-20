@@ -132,6 +132,7 @@ interface ServiceOptions {
   failCreate?: boolean
   autoScan?: (worker: FakeWorker, data: ScanWorkerData) => void
   excludeHidden?: boolean
+  excludeDirectories?: string[]
 }
 
 function createService(options: ServiceOptions = {}): {
@@ -148,6 +149,7 @@ function createService(options: ServiceOptions = {}): {
   const service = new LibraryService(repository, {
     workerPath: 'fake-scanner',
     getExcludeHidden: () => options.excludeHidden ?? true,
+    getExcludeDirectories: () => options.excludeDirectories ?? [],
     createWorker: (_path, data) => {
       if (options.failCreate) throw new Error('spawn failed')
       const worker = new FakeWorker(data)
@@ -186,6 +188,7 @@ describe('LibraryService', () => {
     if (!worker) throw new Error('worker was not created')
     expect(service.getProgress()).toMatchObject({ phase: 'scanning', active: true })
     expect(workerData[0]?.excludeHidden).toBe(true)
+    expect(workerData[0]?.excludeDirectories).toEqual([])
     expect(Object.keys(workerData[0]?.roots[0]?.knownFiles ?? {})).toHaveLength(3)
     expect(workerData[0]?.roots[0]?.knownFiles[present.path]).toMatchObject({
       mtimeMs: present.mtimeMs,

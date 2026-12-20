@@ -231,6 +231,12 @@ export const enUS = {
   'settings.lyricsSyncHint': 'Turn off to stop highlighting lyrics with playback position.',
   'settings.libraryExcludeHidden': 'Ignore hidden files',
   'settings.libraryExcludeHiddenHint': 'Skip files and folders starting with a dot when scanning.',
+  'settings.libraryExcludeDirectories': 'Excluded folders',
+  'settings.libraryExcludeDirectoriesHint':
+    'Skip these folders and their subfolders when scanning.',
+  'settings.libraryExcludeAdd': 'Add excluded folder',
+  'settings.libraryExcludeEmpty': 'No folders are excluded.',
+  'settings.libraryExcludeRemove': 'Remove excluded folder',
   'settings.dataDirectoryHint':
     'The data folder is determined by portable mode and launch flags. Changing it requires a restart.',
   'settings.reset': 'Restore defaults',

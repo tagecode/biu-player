@@ -3,6 +3,7 @@ import { extname, join } from 'node:path'
 import { parentPort, workerData } from 'node:worker_threads'
 import { AUDIO_EXTENSIONS } from '@shared/library'
 import { parseTrackMetadata } from '../services/metadata'
+import { isExcludedDirectory } from '../services/scanner-paths'
 import type {
   ScanWorkerCommand,
   ScanWorkerData,
@@ -116,6 +117,16 @@ async function run(): Promise<void> {
   for (const root of data.roots) {
     if (!(await checkpoint())) break
 
+    if (isExcludedDirectory(root.path, data.excludeDirectories)) {
+      send({
+        type: 'directory-done',
+        directoryId: root.directoryId,
+        lastScannedAt: Date.now(),
+        complete: true
+      })
+      continue
+    }
+
     const directories: string[] = [root.path]
     let rootDone = false
     let directoryReadError = false
@@ -145,7 +156,9 @@ async function run(): Promise<void> {
         const entryPath = join(directory, entry.name)
 
         if (entry.isDirectory()) {
-          directories.push(entryPath)
+          if (!isExcludedDirectory(entryPath, data.excludeDirectories)) {
+            directories.push(entryPath)
+          }
           continue
         }
 

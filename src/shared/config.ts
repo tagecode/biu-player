@@ -36,7 +36,8 @@ export const DEFAULT_CONFIG: AppConfig = {
     closeToTray: false
   },
   library: {
-    excludeHidden: true
+    excludeHidden: true,
+    excludeDirectories: []
   },
   lyrics: {
     syncEnabled: true
@@ -160,6 +161,43 @@ function booleanValue(
   return fallback
 }
 
+function stringArrayValue(
+  value: unknown,
+  fallback: string[],
+  path: string,
+  report?: ConfigIssueReporter
+): string[] {
+  if (value === undefined) return [...fallback]
+  if (!Array.isArray(value)) {
+    report?.({
+      path,
+      value,
+      reason: 'invalid-type',
+      detail: 'Expected an array of directory paths; using the default.'
+    })
+    return [...fallback]
+  }
+
+  const result: string[] = []
+  const seen = new Set<string>()
+  for (const [index, item] of value.entries()) {
+    if (typeof item !== 'string') {
+      report?.({
+        path: `${path}[${index}]`,
+        value: item,
+        reason: 'invalid-type',
+        detail: 'Expected a directory path string; the entry was skipped.'
+      })
+      continue
+    }
+    const trimmed = item.trim()
+    if (!trimmed || seen.has(trimmed)) continue
+    seen.add(trimmed)
+    result.push(trimmed)
+  }
+  return result
+}
+
 function nullableNumber(
   value: unknown,
   fallback: number | null,
@@ -246,6 +284,9 @@ export function mergeConfig(
 
   if (isRecord(patch.library) && patch.library.excludeHidden !== undefined) {
     next.library.excludeHidden = patch.library.excludeHidden
+  }
+  if (isRecord(patch.library) && patch.library.excludeDirectories !== undefined) {
+    next.library.excludeDirectories = patch.library.excludeDirectories as string[]
   }
 
   if (isRecord(patch.lyrics) && patch.lyrics.syncEnabled !== undefined) {
@@ -372,6 +413,12 @@ export function normalizeConfig(value: unknown, report?: ConfigIssueReporter): A
         library.excludeHidden,
         defaults.library.excludeHidden,
         'library.excludeHidden',
+        report
+      ),
+      excludeDirectories: stringArrayValue(
+        library.excludeDirectories,
+        defaults.library.excludeDirectories,
+        'library.excludeDirectories',
         report
       )
     },
