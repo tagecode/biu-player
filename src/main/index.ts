@@ -7,6 +7,7 @@ import { ConfigStore } from './services/config-store'
 import { DatabaseService } from './services/database'
 import { LibraryRepository } from './services/library-repository'
 import { LibraryService } from './services/library-service'
+import { LyricsService } from './services/lyrics-service'
 import { PlaybackService } from './services/playback-service'
 import { PlaylistRepository } from './services/playlist-repository'
 import { PlaylistService } from './services/playlist-service'
@@ -180,6 +181,9 @@ app.whenReady().then(() => {
       }
     )
     libraryService = activeLibraryService
+    const activeLyricsService = new LyricsService((trackId) =>
+      activeLibraryService.getTrack(trackId)
+    )
     const activePlaylistService = new PlaylistService(
       new PlaylistRepository(databaseService.getDb())
     )
@@ -203,6 +207,7 @@ app.whenReady().then(() => {
       configStore: activeConfigStore,
       appPaths,
       libraryService: activeLibraryService,
+      lyricsService: activeLyricsService,
       playbackService: activePlaybackService,
       playlistService: activePlaylistService,
       openRequests

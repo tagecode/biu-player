@@ -21,6 +21,7 @@ import type {
 } from '@shared/library'
 import type { PlaybackQueue, PlaybackState, QueuePlacement } from '@shared/playback'
 import type { EngineDeviceChanged, EngineDeviceList } from '@shared/engine'
+import type { LyricsResult } from '@shared/lyrics'
 import type {
   PlaylistAddResult,
   PlaylistItemOrder,
@@ -105,6 +106,10 @@ const api: BiuApi = {
       ipcRenderer.on(IPC.libraryChanged, handler)
       return () => ipcRenderer.removeListener(IPC.libraryChanged, handler)
     }
+  },
+  lyrics: {
+    getForTrack: (trackId: number) =>
+      ipcRenderer.invoke(IPC.lyricsGetForTrack, trackId) as Promise<LyricsResult>
   },
   playlist: {
     list: () => ipcRenderer.invoke(IPC.playlistList) as Promise<PlaylistSummary[]>,

@@ -37,6 +37,7 @@ test('launches the shell with an isolated preload API', async () => {
       'dialogs',
       'files',
       'library',
+      'lyrics',
       'playback',
       'playlist',
       'window'

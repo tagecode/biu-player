@@ -18,6 +18,7 @@ import type {
 } from './library'
 import type { PlaybackQueue, PlaybackState, QueuePlacement } from './playback'
 import type { EngineDeviceChanged, EngineDeviceList } from './engine'
+import type { LyricsResult } from './lyrics'
 import type {
   PlaylistAddResult,
   PlaylistItemOrder,
@@ -71,6 +72,9 @@ export interface BiuApi {
     cancelScan: () => Promise<ScanProgress>
     onProgress: (listener: (progress: ScanProgress) => void) => () => void
     onChanged: (listener: () => void) => () => void
+  }
+  lyrics: {
+    getForTrack: (trackId: number) => Promise<LyricsResult>
   }
   playlist: {
     list: () => Promise<PlaylistSummary[]>

@@ -45,6 +45,8 @@ extraResources:
     to: licenses/miniaudio.LICENSE
   - from: engine/third_party/nlohmann/LICENSE.MIT
     to: licenses/nlohmann.MIT
+  - from: licenses/chardet.LICENSE
+    to: licenses/chardet.LICENSE
   - from: licenses/ffmpeg
     to: licenses/ffmpeg
 

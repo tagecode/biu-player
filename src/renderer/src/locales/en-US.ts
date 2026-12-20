@@ -151,6 +151,13 @@ export const enUS = {
   'lyrics.emptyTitle': 'No lyrics unfolding yet',
   'lyrics.emptyDescription': 'Play a song and its lyrics will rise with the melody here.',
   'lyrics.sync': 'Sync scrolling',
+  'lyrics.loading': 'Loading lyrics…',
+  'lyrics.noLyricsTitle': 'No lyrics yet',
+  'lyrics.noLyricsDescription':
+    'No same-name .lrc file was found for this song, or the file has no time tags.',
+  'lyrics.readError': 'Could not read the lyrics',
+  'lyrics.readErrorDescription': 'Check the permissions and encoding of the same-name .lrc file.',
+  'lyrics.clickToSeek': 'Jump to this line',
   'player.idleTitle': 'Nothing playing',
   'player.idleArtist': 'Choose a song from your library',
   'player.play': 'Play',

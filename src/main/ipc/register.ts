@@ -19,6 +19,7 @@ import type {
 import { APP_DISPLAY_NAME, APP_PRODUCT_NAME, type AppPaths } from '../services/app-paths'
 import type { ConfigStore } from '../services/config-store'
 import type { LibraryService } from '../services/library-service'
+import type { LyricsService } from '../services/lyrics-service'
 import type { OpenRequestController } from '../services/open-requests'
 import type { PlaybackService } from '../services/playback-service'
 import type { PlaylistService } from '../services/playlist-service'
@@ -28,6 +29,7 @@ interface IpcContext {
   configStore: ConfigStore
   appPaths: AppPaths
   libraryService: LibraryService
+  lyricsService: LyricsService
   playbackService: PlaybackService
   playlistService: PlaylistService
   openRequests: OpenRequestController
@@ -378,6 +380,7 @@ export function registerIpcHandlers({
   configStore,
   appPaths,
   libraryService,
+  lyricsService,
   playbackService,
   playlistService,
   openRequests
@@ -512,6 +515,10 @@ export function registerIpcHandlers({
   ipcMain.handle(IPC.libraryPauseScan, () => libraryService.pauseScan())
   ipcMain.handle(IPC.libraryResumeScan, () => libraryService.resumeScan())
   ipcMain.handle(IPC.libraryCancelScan, () => libraryService.cancelScan())
+
+  ipcMain.handle(IPC.lyricsGetForTrack, (_event, trackId: unknown) =>
+    lyricsService.getForTrack(parseTrackId(trackId))
+  )
 
   ipcMain.handle(IPC.playlistList, () => playlistService.list())
   ipcMain.handle(IPC.playlistCreate, (_event, name: unknown) =>

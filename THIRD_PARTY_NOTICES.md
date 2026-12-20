@@ -33,6 +33,13 @@ is not copied into release packages.
 
 ## Application runtime
 
+### chardet 2.2.0
+
+- MIT License, copyright (C) 2024 Dmitry Shirokov.
+- Used to detect the character encoding of external `.lrc` lyric files.
+- Upstream: <https://github.com/runk/node-chardet>
+- License text: `licenses/chardet.LICENSE`.
+
 BiuPlayer distributes Electron (MIT), Chromium (BSD-3-Clause and other
 licenses), Node.js (MIT), and third-party npm packages. Electron's own license
 files are included by electron-builder with the packaged application. The

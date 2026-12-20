@@ -29,6 +29,7 @@ export const IPC = {
   libraryCancelScan: 'library:cancel-scan',
   libraryProgress: 'library:progress',
   libraryChanged: 'library:changed',
+  lyricsGetForTrack: 'lyrics:get-for-track',
   playlistList: 'playlist:list',
   playlistCreate: 'playlist:create',
   playlistRename: 'playlist:rename',
