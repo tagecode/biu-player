@@ -66,6 +66,8 @@ function applyConfiguredWindowState(
 export interface CreateMainWindowOptions {
   isQuitting?: () => boolean
   onRendererProcessGone?: (details: RenderProcessGoneDetails) => void
+  /** Start in the tray instead of showing the window (Windows autostart). */
+  startHidden?: boolean
 }
 
 export function createMainWindow(
@@ -98,7 +100,9 @@ export function createMainWindow(
 
   mainWindow.once('ready-to-show', () => {
     applyConfiguredWindowState(mainWindow, configStore.get())
-    mainWindow.show()
+    if (!options.startHidden) {
+      mainWindow.show()
+    }
   })
 
   mainWindow.on('maximize', () => sendWindowState(mainWindow))

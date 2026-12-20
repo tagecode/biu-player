@@ -122,9 +122,11 @@ pnpm install
 pnpm run build:win
 ```
 
-`electron-builder.yml` 配置了 Windows x64 的 NSIS 安装包与绿色 zip（`BiuPlayer_<version>_win64_setup.exe`、`BiuPlayer_<version>_win64_portable.zip`），安装器允许选择安装目录并创建桌面/开始菜单快捷方式。绿色 zip 可配合可执行文件同目录的 `portable.flag` 文件使用便携数据目录（`<exe-dir>/data`）。
+`electron-builder.yml` 配置了 Windows x64 的 NSIS 安装包与绿色 zip（`BiuPlayer_<version>_win64_setup.exe`、`BiuPlayer_<version>_win64_portable.zip`）。安装器允许选择安装目录、创建桌面/开始菜单快捷方式，并可选择注册音频文件关联和开机启动（卸载时清理）；安装后的目录不含 `portable.flag`，使用系统用户数据目录。绿色 zip 内置 `portable.flag`，解压后数据写入可执行文件旁的 `data/`。
 
 > Windows 引擎的 MinGW runtime 打包尚未在本机验证；若发布流水线发现缺少 `libgcc_s_*.dll` / `libstdc++-6.dll` / `libwinpthread-1.dll`，需在引擎链接参数中加入静态 runtime 参数，或改用 MSVC 工具链，并在打包产物上重新跑 `pnpm run test:engine` 与启动冒烟。
+
+Windows 安装器逻辑位于 `build/installer.nsh`（由 `nsis.include` 引入）。静默安装可使用 `/ASSOCIATE`、`/NOASSOCIATE`、`/AUTOSTART`、`/NOAUTOSTART` 控制文件关联与开机启动项；开机启动项以 `--hidden` 启动到托盘。
 
 ## 5. Linux
 

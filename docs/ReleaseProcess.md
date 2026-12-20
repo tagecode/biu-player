@@ -88,6 +88,7 @@ gh attestation verify BiuPlayer_0.1.0_linux_x64.AppImage --repo tagecode/biu-pla
 - 导入一个混有损坏文件的目录；确认损坏文件被跳过并提示、正常文件可播放。
 - 用真实声卡（非 null 后端）验证播放/暂停/跳转/切曲/音量、输出设备选择与设备丢失回退。
 - 验证托盘、关闭到托盘、单实例、外部文件打开或拖放、数据目录与卸载后数据保留策略。
+- Windows 额外验证安装器的文件关联/开机启动选项、卸载后关联/启动项/安装文件清理，以及便携 zip 内置 `portable.flag` 与 `data/` 数据目录迁移。
 - 记录结果、设备/系统信息与异常；macOS 未签名包的 Gatekeeper 步骤按 [UserGuide.md](UserGuide.md) 执行并在验收记录中注明。
 
 任何一项阻断发布的问题都必须修复后再创建新的候选版本，不能只在发布说明里备注后继续发布。

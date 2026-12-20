@@ -31,14 +31,14 @@ gh attestation verify BiuPlayer_0.1.0_mac_x64.dmg --repo tagecode/biu-player
 - 队列与播放列表：下一首播放、插播、加入队列、队列重排/清空、随机与循环模式、队列持久化；歌单的新建/重命名/复制/删除/加歌/排序/拖拽/多选删除/撤销。
 - 歌词：同目录 `.lrc` 自动发现，UTF-8/UTF-16/GBK/Big5 编码探测，同步高亮、自动滚动、点击跳转。
 - 宋韵浅色/深色主题与简体中文、繁體中文、English 运行时切换。
-- 设置中心、输出设备选择与丢失回退、托盘、关闭到托盘、单实例、文件拖放/外部打开、便携数据目录。
+- 设置中心、输出设备选择与丢失回退、托盘、关闭到托盘、单实例、文件拖放/外部打开、便携数据目录；Windows 安装器可选注册文件关联与开机启动。
 - 无账号、无遥测、无后台出站；日志、崩溃恢复提示与脱敏诊断包导出。
 
 ## 安装提示
 
 - **未签名构建**：本项目没有 Apple Developer ID / Windows EV 证书。macOS 首次打开可能被 Gatekeeper 拦截，Windows 可能显示 SmartScreen 警告。请先核对 `SHA256SUMS`，再按 [UserGuide.md](UserGuide.md) 的步骤操作。
 - **macOS**：Intel 机器使用 x64 文件，Apple Silicon 使用 arm64 文件。
-- **Windows**：安装版允许选择目录并创建快捷方式；便携版解压后运行，可在同目录放置 `portable.flag` 使用 data 子目录保存配置和曲库。
+- **Windows**：安装版允许选择目录并创建快捷方式，并可选择注册音频文件关联与开机启动（卸载时清理）；便携 zip 内置 `portable.flag`，解压后运行即可在 `data/` 子目录保存配置和曲库。
 - **Linux**：AppImage 在部分发行版需要 FUSE 2；`.deb`/`.rpm` 由系统包管理器处理依赖。
 
 ## 已知限制

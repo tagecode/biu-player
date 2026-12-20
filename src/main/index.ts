@@ -301,7 +301,8 @@ app.whenReady().then(() => {
 
     const window = createMainWindow(activeConfigStore, {
       isQuitting: () => quitting,
-      onRendererProcessGone: handleRendererCrash
+      onRendererProcessGone: handleRendererCrash,
+      startHidden: process.argv.includes('--hidden')
     })
     openRequests.attach(window)
     trayService = new TrayService({

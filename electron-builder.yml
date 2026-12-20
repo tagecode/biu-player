@@ -54,6 +54,9 @@ extraResources:
 
 win:
   executableName: biu-player
+  extraFiles:
+    - from: build/portable.flag
+      to: portable.flag
   target:
     - target: nsis
       arch:
@@ -65,6 +68,7 @@ win:
 
 nsis:
   artifactName: BiuPlayer_${version}_win64_setup.${ext}
+  include: build/installer.nsh
   oneClick: false
   allowToChangeInstallationDirectory: true
   createDesktopShortcut: always
