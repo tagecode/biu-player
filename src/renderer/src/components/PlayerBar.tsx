@@ -10,6 +10,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Square,
   Volume2,
   VolumeX,
   X
@@ -49,6 +50,7 @@ export default function PlayerBar(): React.JSX.Element {
   const error = usePlaybackStore((state) => state.error)
   const play = usePlaybackStore((state) => state.play)
   const pause = usePlaybackStore((state) => state.pause)
+  const stopPlayback = usePlaybackStore((state) => state.stop)
   const next = usePlaybackStore((state) => state.next)
   const previous = usePlaybackStore((state) => state.previous)
   const seek = usePlaybackStore((state) => state.seek)
@@ -216,6 +218,20 @@ export default function PlayerBar(): React.JSX.Element {
               data-testid="player-next"
             >
               <SkipForward className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              disabled={!hasTrack || loading || status === 'stopped'}
+              onClick={() =>
+                void stopPlayback().catch((stopError: unknown) =>
+                  console.error('Failed to stop playback', stopError)
+                )
+              }
+              aria-label={t('player.stop')}
+              data-testid="player-stop"
+            >
+              <Square className="h-3.5 w-3.5" />
             </Button>
           </div>
 
