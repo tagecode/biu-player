@@ -11,13 +11,13 @@
 | 覆盖率门槛          | Vitest + V8 coverage  | `pnpm test:coverage` | 核心逻辑整体阈值 60；关键模块行覆盖 80（`vitest.config.mts`）                                                                                             |
 | 桌面 E2E            | Playwright + Electron | `pnpm test:e2e`      | 真实 Electron 窗口、IPC、SQLite、引擎子进程、无头音频（null 后端）、虚拟滚动与本地文件                                                                    |
 | 性能基准            | Playwright + Electron | `pnpm run benchmark` | 打包产物启动、空闲/播放内存、搜索、十万曲库滚动、播放 CPU、一万文件扫描；原始 JSON 写入 `docs/benchmarks/`                                                |
-| 长稳测试            | Playwright + Electron | `pnpm run soak`      | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.json`                                             |
+| 长稳测试            | Playwright + Electron | `pnpm run soak`      | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.jsonl`（采样）与结束后 `.json`（汇总）                    |
 
 最近一次本地基线（macOS，2026-12-21）：
 
-- Vitest：24 个文件、129 项通过；核心逻辑整体 85.63% statements / 87.03% lines。
+- Vitest：25 个文件、134 项通过；核心逻辑整体 85.55% statements / 86.94% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
-- E2E：30 项通过，含核心路径与新增安全回归。
+- E2E：31 项通过，含核心路径与新增安全回归。
 - 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳与三平台复测见 T3-04/T3-07 记录。
 
 > 数字随测试补充会变化；以 CI 和本地命令输出为准。
