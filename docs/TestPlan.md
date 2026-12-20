@@ -84,14 +84,17 @@ pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
 
 性能基准/长稳测试不加入 PR 质量门，以免耗时与硬件波动阻塞合并；由 T3-04 归档、发布前按 [Performance.md](Performance.md) 复测。Windows/macOS 的构建与手工验收在 T3-07、T3-09 覆盖；本测试计划主要覆盖 Linux CI 与当前 macOS 开发环境。
 
+Windows 安装器/便携包的独立验证由 `.github/workflows/windows-installer.yml` 执行：在 `windows-latest` 上打包 stub 引擎应用、运行 `scripts/validate-windows-installer.ps1`，覆盖静默安装/升级/卸载、文件关联、开机启动、便携模式不写注册表与 `--hidden` 启动。该工作流用 `workflow_dispatch` 手动触发，或用包含相关路径的 PR 合并后由 main 触发。
+
 ### 分支保护
 
-`main`/`master` 分支要求在 GitHub 仓库设置中启用分支保护，并只允许通过 Pull Request 合并：
+`main` 已启用分支保护（2026-12-21 通过 GitHub API 核对）：
 
-- 必需状态检查：`CI / quality`（对应 `.github/workflows/ci.yml` 的 `quality` job）。
-- 合并前所有必需检查必须为绿色，所有 review conversation 必须解决。
-- 禁止直接 push 到受保护分支；管理员合并同样受检查约束。
-- 仓库文件只能声明工作流，无法自动写入 GitHub 的分支保护设置；管理员需在 **Settings → Branches → Branch protection rules** 中完成配置并保留截图。
+- 必需状态检查：`quality`（对应 `.github/workflows/ci.yml` 的 `quality` job）。
+- 合并前必需检查必须为绿色（strict）；只允许通过 Pull Request 合并，当前要求 0 个审批、review conversation 必须解决、新提交后驳回旧审批。
+- 禁止直接 push、force push 与删除受保护分支。
+- 当前 `enforce_admins=false`，管理员可通过；若要求管理员同样受检查约束，需在分支保护中开启 “Do not allow bypassing the above settings”。
+- 仓库文件只能声明工作流，无法自动写入 GitHub 的分支保护设置；当前配置由管理员通过 GitHub API 设置。工作流名称或 job 名变化时必须同步更新必需检查。
 
 本地等价检查可通过以下命令串行执行（不替代实际 PR/CI 运行）：
 
