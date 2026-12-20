@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -11,6 +11,72 @@ import {
   seedLibrary,
   writeSineWav
 } from './helpers'
+
+function processTree(rootPid: number): number[] {
+  try {
+    const output = execFileSync('ps', ['-axo', 'pid=,ppid='], { encoding: 'utf8' })
+    const rows = output
+      .trim()
+      .split('\n')
+      .map((line) => line.trim().split(/\s+/))
+      .filter((parts) => parts.length === 2)
+      .map((parts) => ({ pid: Number(parts[0]), ppid: Number(parts[1]) }))
+
+    const children = new Map<number, number[]>()
+    for (const row of rows) {
+      children.set(row.ppid, [...(children.get(row.ppid) ?? []), row.pid])
+    }
+
+    const pids: number[] = []
+    const pending = [rootPid]
+    const seen = new Set<number>()
+    while (pending.length > 0) {
+      const pid = pending.pop()!
+      if (seen.has(pid)) continue
+      seen.add(pid)
+      pids.push(pid)
+      pending.push(...(children.get(pid) ?? []))
+    }
+    return pids
+  } catch {
+    return [rootPid]
+  }
+}
+
+function readMacFootprintMb(rootPid: number): number | null {
+  try {
+    let totalBytes = 0
+    for (const pid of processTree(rootPid)) {
+      const output = execFileSync('footprint', ['-p', String(pid), '-f', 'bytes'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore']
+      })
+      const match = output.match(/phys_footprint:\s+([\d.]+)/)
+      if (match) totalBytes += Number.parseFloat(match[1]!)
+    }
+    return totalBytes > 0 ? totalBytes / 1024 / 1024 : null
+  } catch {
+    return null
+  }
+}
+
+function readLinuxPssMb(rootPid: number): number | null {
+  try {
+    let totalKb = 0
+    for (const pid of processTree(rootPid)) {
+      try {
+        const smaps = readFileSync(`/proc/${pid}/smaps_rollup`, 'utf8')
+        const match = smaps.match(/^Pss:\s+(\d+)\s+kB/m)
+        if (match) totalKb += Number.parseInt(match[1]!, 10)
+      } catch {
+        // A helper can exit between the process-tree scan and reading its maps.
+      }
+    }
+    return totalKb > 0 ? totalKb / 1024 : null
+  } catch {
+    return null
+  }
+}
 
 function readNativeEngineCpuPercent(): number | null {
   if (process.platform === 'win32') return null
@@ -89,9 +155,27 @@ test.describe('performance budgets', () => {
           totalMemoryMb: entries.reduce((sum, entry) => sum + entry.memoryKb, 0) / 1024
         }
       })
+
+      const rootPid = app.process().pid
+      let memoryMb = metrics.totalMemoryMb
+      let memoryMetric = 'workingSet'
+      if (process.platform === 'darwin' && rootPid) {
+        const footprintMb = readMacFootprintMb(rootPid)
+        if (footprintMb !== null) {
+          memoryMb = footprintMb
+          memoryMetric = 'footprint'
+        }
+      } else if (process.platform === 'linux' && rootPid) {
+        const pssMb = readLinuxPssMb(rootPid)
+        if (pssMb !== null) {
+          memoryMb = pssMb
+          memoryMetric = 'pss'
+        }
+      }
+
       console.info(
         `[perf] playback engineCpu=${engineCpu === null ? 'n/a' : `${engineCpu.toFixed(2)}%`} ` +
-          `electronCpu=${metrics.totalCpu.toFixed(2)}% memory=${metrics.totalMemoryMb.toFixed(1)}MB`
+          `electronCpu=${metrics.totalCpu.toFixed(2)}% memory=${memoryMb.toFixed(1)}MB (${memoryMetric})`
       )
 
       // Scroll inside one already loaded 500-row page and collect frame intervals.
@@ -152,7 +236,7 @@ test.describe('performance budgets', () => {
       expect(average).toBeLessThan(20)
       expect(p95).toBeLessThan(40)
       expect(longTasks).toBe(0)
-      expect(metrics.totalMemoryMb).toBeLessThan(700)
+      expect(memoryMb).toBeLessThan(700)
       if (engineCpu !== null) expect(engineCpu).toBeLessThan(3)
     } finally {
       await app?.close()
