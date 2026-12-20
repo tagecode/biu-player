@@ -1,0 +1,58 @@
+{
+  "generatedAt": "2026-12-20T23:20:30.213Z",
+  "platform": "darwin",
+  "arch": "x64",
+  "environment": {
+    "build": "dev",
+    "audioBackend": "null"
+  },
+  "fileCount": 100000,
+  "scan": {
+    "progress": {
+      "phase": "completed",
+      "active": false,
+      "directoryId": 1,
+      "directoryPath": "/private/var/folders/hm/xl9hrx_d60n19pqs5wf9c18r0000gn/T/biu-scan-large-files-DrEGJ1",
+      "currentPath": null,
+      "filesScanned": 100000,
+      "tracksFound": 100000,
+      "errors": 0,
+      "startedAt": 1797808796225,
+      "finishedAt": 1797808829253,
+      "message": null
+    },
+    "frames": 1980,
+    "maxGapMs": 87.89999997615814,
+    "paused": true,
+    "pauseHoldMs": 302,
+    "elapsedMs": 33188.60000002384
+  },
+  "electron": {
+    "totalCpuPercent": 0,
+    "totalMemoryMb": 643.296875,
+    "processes": [
+      {
+        "type": "Browser",
+        "cpuPercent": 0,
+        "memoryMb": 360.17578125
+      },
+      {
+        "type": "GPU",
+        "cpuPercent": 0,
+        "memoryMb": 121.9609375
+      },
+      {
+        "type": "Utility",
+        "cpuPercent": 0,
+        "memoryMb": 28.8359375
+      },
+      {
+        "type": "Tab",
+        "cpuPercent": 0,
+        "memoryMb": 132.32421875
+      }
+    ],
+    "footprintMb": 526.44921875,
+    "memoryMetric": "footprint"
+  }
+}

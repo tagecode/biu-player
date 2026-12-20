@@ -7,7 +7,7 @@
 ## 1. 基线与环境
 
 - 主开发机：macOS x64（Intel，16 GB）；Node 24.21.0；pnpm 11.28.5；Electron 44.13.3。
-- 候选代码：`main` 的 `b6b0f07`（Linux 包冒烟修复后）。产品代码与 `2c54852` 等价，之后仅新增测试/文档。记录最后更新时阻塞项为 tag 触发的正式 release 与人工 RC。
+- 候选代码：`main` 的 `b6c0c04`（PR #7 文档合并后）；本记录已并入 F-LIB-02 的 10 万文件扫描基准。产品代码与 `2c54852` 等价，之后仅新增测试/文档。记录最后更新时阻塞项为 tag 触发的正式 release 与人工 RC。
 - 密钥/签名：无 Apple Developer ID、无 Windows EV 证书；macOS 未签名、未公证。安装指引见 `docs/UserGuide.md`。
 
 ## 2. 自动化与构建证据
@@ -21,6 +21,7 @@
 | Windows 安装器验证 | 178 项检查通过                                                                     | `.github/workflows/windows-installer.yml`；main run `50690531360`（`2c54852`）；PR 分支 run `50683952487` |
 | Release dry-run    | Windows/macOS x64/macOS arm64/Linux x64 四平台构建成功；非 tag 时 release job 跳过 | `.github/workflows/release.yml`；main run `50690511952`                                                   |
 | 性能基准           | macOS x64 打包基线通过；详见 `docs/Performance.md`                                 | `benchmark.spec.ts` / `soak.spec.ts`                                                                      |
+| 10 万文件扫描      | 100,000 文件入库、errors=0、33.19s；暂停/恢复 302ms；最大帧间隔 87.9ms（开发构建） | `docs/benchmarks/scan-100000-darwin-x64.json`；`tests/benchmark/benchmark.spec.ts`                        |
 | 8 小时长稳         | **运行中**（`docs/benchmarks/soak-darwin-x64.jsonl`）                              | 后台 soak job；完成后补录                                                                                 |
 | Linux 包冒烟       | 5 个作业通过：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage             | `.github/workflows/linux-package-smoke.yml`；main run `50692476256`（PR 分支 run `50691816472`）          |
 | 分支保护           | `quality` 必需、strict、PR 必需、0 审批、对话解决、`enforce_admins=true`           | GitHub repository settings                                                                                |
@@ -34,89 +35,88 @@
 - **待补**：缺少本项要求的直接验收证据。
 - **待人工**：需要实体设备/多屏环境/人工 RC 清单。
 
-| ID        | P0 项          | 状态   | 验收证据 / 缺口                                                                                       |
-| --------- | -------------- | ------ | ----------------------------------------------------------------------------------------------------- |
-| F-AUD-01  | 核心解码引擎   | 通过   | 引擎 ctest 覆盖 MP3/FLAC/WAV/AAC/ALAC/OGG/AIFF；E2E WAV 播放                                          |
-| F-AUD-02  | 格式探测与容错 | 通过   | `playback-resilience.spec.ts`、`metadata.test.ts`（忽略扩展名、损坏/截断文件）                        |
-| F-AUD-04  | 音频输出设备   | 待人工 | 枚举/切换有 `audio-devices.spec.ts`、`playback-service.test.ts`；真实声卡热插拔与三平台后端需人工 RC  |
-| F-AUD-11  | 基础播放控制   | 通过   | `library-playback.spec.ts`、`core-smoke.spec.ts`、PR #3 stop 按钮回归                                 |
-| F-AUD-16  | 播放模式       | 通过   | `playback-modes.spec.ts`、`playback-service.test.ts`                                                  |
-| F-AUD-20  | 错误与跳过     | 通过   | `playback-resilience.spec.ts`、`playback-service.test.ts`                                             |
-| F-PL-01   | 多播放列表     | 通过   | `playlists.spec.ts`、`playlist-repository.test.ts`                                                    |
-| F-PL-02   | 添加方式       | 通过   | `open-files.spec.ts`、`file-drop.spec.ts`、`playlist-context.spec.ts`、库导入 E2E                     |
-| F-PL-03   | 列表编辑       | 通过   | `playlist-scale.spec.ts`（1 万条拖拽排序）、`playlists.spec.ts`（多选/批量/撤销）                     |
-| F-PL-05   | 排序           | 通过   | `playlists.spec.ts`、`playlist-repository.test.ts`                                                    |
-| F-PL-06   | 搜索过滤       | 通过   | `playlist-scale.spec.ts`、拼音搜索单测                                                                |
-| F-PL-08   | 播放队列       | 通过   | `queue.spec.ts`、`playback-service.test.ts`                                                           |
-| F-PL-11   | 大列表性能     | 通过   | `library-virtualization.spec.ts`（10 万）、`playlist-scale.spec.ts`（1 万）、`performance.spec.ts`    |
-| F-LIB-01  | 添加音乐文件夹 | 通过   | `library-scan.spec.ts`（排除目录/隐藏文件）、`scanner-paths.test.ts`                                  |
-| F-LIB-02  | 扫描与增量     | 待补   | 1 万文件扫描 4.80s；`library-scan-controls.spec.ts` 覆盖暂停/取消；**10 万文件规模未直接实测**        |
-| F-LIB-04  | 库视图         | 通过   | `library-repository.test.ts` 覆盖专辑/艺术家/流派/年代/文件夹分组与排序；曲库 E2E                     |
-| F-LIB-06  | 搜索           | 通过   | 10 万曲库搜索 31.9–75.1ms（`Performance.md`）；`library-virtualization.spec.ts`                       |
-| F-LIB-11  | 数据库         | 通过   | `database.test.ts`（版本化迁移/备份/恢复）、WAL                                                       |
-| F-TAG-01  | 读取标签       | 通过   | `metadata.test.ts`（ID3/FLAC/OGG/MP4/WAV 等）、引擎测试                                               |
-| F-LRC-01  | LRC 解析       | 通过   | `lyrics.test.ts`（增强格式/多时间标签/offset）                                                        |
-| F-LRC-03  | 同名歌词       | 通过   | `lyrics.test.ts`（GBK/Big5/UTF-8、同名 `.lrc`）                                                       |
-| F-LRC-05  | 歌词同步       | 通过   | `lyrics.spec.ts`（高亮/点击跳转、<200ms 误差）                                                        |
-| F-UI-01   | 主界面布局     | 通过   | `app.spec.ts`（侧栏/歌词面板持久化）、`settings.spec.ts`（宽度恢复）                                  |
-| F-UI-03   | 内置皮肤       | 通过   | `app.spec.ts`、`core-smoke.spec.ts`、`settings.spec.ts` 深浅主题；`ThemeDesign.md`                    |
-| F-UI-08   | 窗口能力       | 待人工 | 置顶/透明度/尺寸位置的配置与实现存在；**多屏、系统缩放、拖拽**需人工 RC                               |
-| F-UI-09   | 托盘           | 通过   | `tray.spec.ts`(tray menu/close-to-tray)；Windows 安装器验证覆盖自启                                   |
-| F-UI-12   | 拖放           | 通过   | `file-drop.spec.ts`（高亮出现/消失、drop 播放）                                                       |
-| F-UI-15   | 界面性能       | 通过   | `performance.spec.ts`、`Performance.md` 滚动/CPU/长任务采样                                           |
-| F-UI-17   | 宋式美学主题   | 通过   | `docs/ThemeDesign.md`、默认令牌、`app.spec.ts` 浅色默认                                               |
-| F-SYS-02  | 单实例         | 通过   | `open-files.spec.ts`（第二实例转发）；`index.ts` 单实例锁                                             |
-| F-SYS-10  | 便携模式       | 通过   | Windows 安装器验证（zip 便携标记/数据目录）；`app-paths` 单测                                         |
-| F-DATA-01 | 数据目录规范   | 通过   | `app-paths.test.ts`、`app-paths-init.test.ts`；NSIS 卸载不触碰音乐目录                                |
-| F-DATA-02 | 配置存储       | 通过   | `config-store.test.ts`（原子写/坏 JSON 回退/备份）                                                    |
-| F-DATA-03 | 数据库迁移     | 通过   | `database.test.ts`（迁移排序/失败恢复）                                                               |
-| F-SET-01  | 设置中心       | 通过   | `settings.spec.ts`（8 分类/导航/持久化）                                                              |
-| F-SET-02  | 生效策略       | 通过   | `settings.spec.ts`、重启标记与即时生效项                                                              |
-| F-SET-06  | 关于页         | 通过   | `settings.spec.ts`（版本/运行时/许可）                                                                |
-| F-I18N-01 | 多语言         | 通过   | `locales.test.ts`、`i18n.spec.ts`、`check-i18n` 与 `i18n-scan.test.ts`                                |
-| F-NET-04  | 隐私保证       | 通过   | `network-security.spec.ts`、`network-guard.test.ts`、`audit:network`                                  |
-| F-REL-01  | CI 构建矩阵    | 待发布 | `release.yml` tag 触发四平台矩阵；dry-run 已成功，**tag 触发待 release**                              |
-| F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）                                       |
-| F-REL-03  | Windows 安装版 | 通过   | 178 项检查覆盖安装/升级/卸载、文件关联、开机启动与清理                                                |
-| F-REL-04  | macOS 分发包   | 通过   | 构建矩阵产出 Intel/Apple Silicon dmg；`UserGuide.md` 未签名/去隔离说明                                |
-| F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（main run `50692476256`） |
-| F-REL-06  | 产物命名       | 通过   | dry-run artifacts 含版本/平台/架构；draft release 命名脚本                                            |
-| F-REL-07  | 校验与溯源     | 待发布 | `SHA256SUMS`/attestation 在 release job 实现，需 tag 验证                                             |
-| F-REL-08  | 发布流程       | 待发布 | `release.yml` 生成 draft Release；发布/撤回流程待 tag 后演练                                          |
-| F-REL-10  | CI 质量门      | 通过   | PR quality 通过；分支保护必需检查已启用                                                               |
-| F-QA-01   | 日志           | 通过   | `diagnostics.test.ts`、`diagnostics.spec.ts`（分级/轮转/导出/脱敏）                                   |
-| F-QA-02   | 崩溃处理       | 通过   | `crash-tracker.test.ts`、启动提示与诊断导出                                                           |
-| F-QA-03   | 单元测试       | 通过   | 134 项单测；覆盖率门槛已配置并入 CI                                                                   |
-| F-QA-08   | 文档           | 通过   | README、BuildGuide、UserGuide、ThemeDesign、Roadmap、Licenses、Troubleshooting、TestPlan              |
-| F-QA-10   | 桌面安全基线   | 通过   | `session-security.test.ts`、`external.test.ts`、`ipc-validation.test.ts`、CSP/网络审计                |
+| ID        | P0 项          | 状态   | 验收证据 / 缺口                                                                                                       |
+| --------- | -------------- | ------ | --------------------------------------------------------------------------------------------------------------------- |
+| F-AUD-01  | 核心解码引擎   | 通过   | 引擎 ctest 覆盖 MP3/FLAC/WAV/AAC/ALAC/OGG/AIFF；E2E WAV 播放                                                          |
+| F-AUD-02  | 格式探测与容错 | 通过   | `playback-resilience.spec.ts`、`metadata.test.ts`（忽略扩展名、损坏/截断文件）                                        |
+| F-AUD-04  | 音频输出设备   | 待人工 | 枚举/切换有 `audio-devices.spec.ts`、`playback-service.test.ts`；真实声卡热插拔与三平台后端需人工 RC                  |
+| F-AUD-11  | 基础播放控制   | 通过   | `library-playback.spec.ts`、`core-smoke.spec.ts`、PR #3 stop 按钮回归                                                 |
+| F-AUD-16  | 播放模式       | 通过   | `playback-modes.spec.ts`、`playback-service.test.ts`                                                                  |
+| F-AUD-20  | 错误与跳过     | 通过   | `playback-resilience.spec.ts`、`playback-service.test.ts`                                                             |
+| F-PL-01   | 多播放列表     | 通过   | `playlists.spec.ts`、`playlist-repository.test.ts`                                                                    |
+| F-PL-02   | 添加方式       | 通过   | `open-files.spec.ts`、`file-drop.spec.ts`、`playlist-context.spec.ts`、库导入 E2E                                     |
+| F-PL-03   | 列表编辑       | 通过   | `playlist-scale.spec.ts`（1 万条拖拽排序）、`playlists.spec.ts`（多选/批量/撤销）                                     |
+| F-PL-05   | 排序           | 通过   | `playlists.spec.ts`、`playlist-repository.test.ts`                                                                    |
+| F-PL-06   | 搜索过滤       | 通过   | `playlist-scale.spec.ts`、拼音搜索单测                                                                                |
+| F-PL-08   | 播放队列       | 通过   | `queue.spec.ts`、`playback-service.test.ts`                                                                           |
+| F-PL-11   | 大列表性能     | 通过   | `library-virtualization.spec.ts`（10 万）、`playlist-scale.spec.ts`（1 万）、`performance.spec.ts`                    |
+| F-LIB-01  | 添加音乐文件夹 | 通过   | `library-scan.spec.ts`（排除目录/隐藏文件）、`scanner-paths.test.ts`                                                  |
+| F-LIB-02  | 扫描与增量     | 通过   | 10 万文件扫描 33.19s、errors=0；`library-scan-controls.spec.ts` 覆盖暂停/取消；原始数据 `scan-100000-darwin-x64.json` |
+| F-LIB-04  | 库视图         | 通过   | `library-repository.test.ts` 覆盖专辑/艺术家/流派/年代/文件夹分组与排序；曲库 E2E                                     |
+| F-LIB-06  | 搜索           | 通过   | 10 万曲库搜索 31.9–75.1ms（`Performance.md`）；`library-virtualization.spec.ts`                                       |
+| F-LIB-11  | 数据库         | 通过   | `database.test.ts`（版本化迁移/备份/恢复）、WAL                                                                       |
+| F-TAG-01  | 读取标签       | 通过   | `metadata.test.ts`（ID3/FLAC/OGG/MP4/WAV 等）、引擎测试                                                               |
+| F-LRC-01  | LRC 解析       | 通过   | `lyrics.test.ts`（增强格式/多时间标签/offset）                                                                        |
+| F-LRC-03  | 同名歌词       | 通过   | `lyrics.test.ts`（GBK/Big5/UTF-8、同名 `.lrc`）                                                                       |
+| F-LRC-05  | 歌词同步       | 通过   | `lyrics.spec.ts`（高亮/点击跳转、<200ms 误差）                                                                        |
+| F-UI-01   | 主界面布局     | 通过   | `app.spec.ts`（侧栏/歌词面板持久化）、`settings.spec.ts`（宽度恢复）                                                  |
+| F-UI-03   | 内置皮肤       | 通过   | `app.spec.ts`、`core-smoke.spec.ts`、`settings.spec.ts` 深浅主题；`ThemeDesign.md`                                    |
+| F-UI-08   | 窗口能力       | 待人工 | 置顶/透明度/尺寸位置的配置与实现存在；**多屏、系统缩放、拖拽**需人工 RC                                               |
+| F-UI-09   | 托盘           | 通过   | `tray.spec.ts`(tray menu/close-to-tray)；Windows 安装器验证覆盖自启                                                   |
+| F-UI-12   | 拖放           | 通过   | `file-drop.spec.ts`（高亮出现/消失、drop 播放）                                                                       |
+| F-UI-15   | 界面性能       | 通过   | `performance.spec.ts`、`Performance.md` 滚动/CPU/长任务采样                                                           |
+| F-UI-17   | 宋式美学主题   | 通过   | `docs/ThemeDesign.md`、默认令牌、`app.spec.ts` 浅色默认                                                               |
+| F-SYS-02  | 单实例         | 通过   | `open-files.spec.ts`（第二实例转发）；`index.ts` 单实例锁                                                             |
+| F-SYS-10  | 便携模式       | 通过   | Windows 安装器验证（zip 便携标记/数据目录）；`app-paths` 单测                                                         |
+| F-DATA-01 | 数据目录规范   | 通过   | `app-paths.test.ts`、`app-paths-init.test.ts`；NSIS 卸载不触碰音乐目录                                                |
+| F-DATA-02 | 配置存储       | 通过   | `config-store.test.ts`（原子写/坏 JSON 回退/备份）                                                                    |
+| F-DATA-03 | 数据库迁移     | 通过   | `database.test.ts`（迁移排序/失败恢复）                                                                               |
+| F-SET-01  | 设置中心       | 通过   | `settings.spec.ts`（8 分类/导航/持久化）                                                                              |
+| F-SET-02  | 生效策略       | 通过   | `settings.spec.ts`、重启标记与即时生效项                                                                              |
+| F-SET-06  | 关于页         | 通过   | `settings.spec.ts`（版本/运行时/许可）                                                                                |
+| F-I18N-01 | 多语言         | 通过   | `locales.test.ts`、`i18n.spec.ts`、`check-i18n` 与 `i18n-scan.test.ts`                                                |
+| F-NET-04  | 隐私保证       | 通过   | `network-security.spec.ts`、`network-guard.test.ts`、`audit:network`                                                  |
+| F-REL-01  | CI 构建矩阵    | 待发布 | `release.yml` tag 触发四平台矩阵；dry-run 已成功，**tag 触发待 release**                                              |
+| F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）                                                       |
+| F-REL-03  | Windows 安装版 | 通过   | 178 项检查覆盖安装/升级/卸载、文件关联、开机启动与清理                                                                |
+| F-REL-04  | macOS 分发包   | 通过   | 构建矩阵产出 Intel/Apple Silicon dmg；`UserGuide.md` 未签名/去隔离说明                                                |
+| F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（main run `50692476256`）                 |
+| F-REL-06  | 产物命名       | 通过   | dry-run artifacts 含版本/平台/架构；draft release 命名脚本                                                            |
+| F-REL-07  | 校验与溯源     | 待发布 | `SHA256SUMS`/attestation 在 release job 实现，需 tag 验证                                                             |
+| F-REL-08  | 发布流程       | 待发布 | `release.yml` 生成 draft Release；发布/撤回流程待 tag 后演练                                                          |
+| F-REL-10  | CI 质量门      | 通过   | PR quality 通过；分支保护必需检查已启用                                                                               |
+| F-QA-01   | 日志           | 通过   | `diagnostics.test.ts`、`diagnostics.spec.ts`（分级/轮转/导出/脱敏）                                                   |
+| F-QA-02   | 崩溃处理       | 通过   | `crash-tracker.test.ts`、启动提示与诊断导出                                                                           |
+| F-QA-03   | 单元测试       | 通过   | 134 项单测；覆盖率门槛已配置并入 CI                                                                                   |
+| F-QA-08   | 文档           | 通过   | README、BuildGuide、UserGuide、ThemeDesign、Roadmap、Licenses、Troubleshooting、TestPlan                              |
+| F-QA-10   | 桌面安全基线   | 通过   | `session-security.test.ts`、`external.test.ts`、`ipc-validation.test.ts`、CSP/网络审计                                |
 
 ## 4. 用户故事（US-01～US-10）
 
-| US    | 结果   | 证据 / 说明                                                                                        |
-| ----- | ------ | -------------------------------------------------------------------------------------------------- |
-| US-01 | 通过   | 多目录/递归/排除目录、隐藏文件、进度、暂停/取消、损坏跳过；F-LIB-02 的 10 万文件规模证据单列为待补 |
-| US-02 | 通过   | 基础播放、切歌、seek、音量、模式；`library-playback`/`playback-modes`                              |
-| US-03 | 通过   | 队列与“下一首播放”、清空回列表、队列持久化；`queue.spec.ts`                                        |
-| US-04 | 待人工 | 设备枚举/切换/记忆已测；真实设备拔出回退需实体硬件验证                                             |
-| US-05 | 通过   | 10 万曲库搜索 <100ms、虚拟滚动 60fps；`Performance.md`、`library-virtualization.spec.ts`           |
-| US-06 | 通过   | 同名歌词、逐行同步、点击跳转、编码；`lyrics.spec.ts`                                               |
-| US-07 | 通过   | 宋韵浅/深主题、首次启动宋式美学、主题令牌；`ThemeDesign.md`                                        |
-| US-08 | 通过   | 便携数据目录、便携标记、单实例；Windows 安装器验证与 `open-files.spec.ts`                          |
-| US-09 | 待发布 | 三平台矩阵与产物已 dry-run；tag → checksums/attestation → draft release 未正式演练                 |
-| US-10 | 通过   | 零后台请求与安全基线测试、依赖审计                                                                 |
+| US    | 结果   | 证据 / 说明                                                                                                     |
+| ----- | ------ | --------------------------------------------------------------------------------------------------------------- |
+| US-01 | 通过   | 多目录/递归/排除目录、隐藏文件、进度、暂停/取消、损坏跳过；10 万文件规模已实测（`scan-100000-darwin-x64.json`） |
+| US-02 | 通过   | 基础播放、切歌、seek、音量、模式；`library-playback`/`playback-modes`                                           |
+| US-03 | 通过   | 队列与“下一首播放”、清空回列表、队列持久化；`queue.spec.ts`                                                     |
+| US-04 | 待人工 | 设备枚举/切换/记忆已测；真实设备拔出回退需实体硬件验证                                                          |
+| US-05 | 通过   | 10 万曲库搜索 <100ms、虚拟滚动 60fps；`Performance.md`、`library-virtualization.spec.ts`                        |
+| US-06 | 通过   | 同名歌词、逐行同步、点击跳转、编码；`lyrics.spec.ts`                                                            |
+| US-07 | 通过   | 宋韵浅/深主题、首次启动宋式美学、主题令牌；`ThemeDesign.md`                                                     |
+| US-08 | 通过   | 便携数据目录、便携标记、单实例；Windows 安装器验证与 `open-files.spec.ts`                                       |
+| US-09 | 待发布 | 三平台矩阵与产物已 dry-run；tag → checksums/attestation → draft release 未正式演练                              |
+| US-10 | 通过   | 零后台请求与安全基线测试、依赖审计                                                                              |
 
 ## 5. 未关闭项
 
 1. **F-REL-01/07/08（tag 与发布）**：需在候选提交上打 `v0.1.0` tag，验证矩阵、`SHA256SUMS`、attestation、draft Release、撤回流程；发布需人工确认。
-2. **F-LIB-02（10 万文件扫描）**：当前仅验证 1 万文件扫描 4.80s 与暂停/取消；10 万文件规模待直接测量或性能记录补充说明。
-3. **F-AUD-04（真实设备热插拔）**：枚举/切换/回退逻辑与单测/安装器验证已具备，实体 USB DAC/蓝牙/系统切换的 RC 清单未执行。
-4. **F-UI-08（多屏/缩放/拖拽/置顶/透明度）**：实现和配置存在，多屏、系统缩放、真实窗口拖拽需人工 RC。
-5. **8 小时 soak**：后台任务运行中；完成后需把样本数、内存漂移与无崩溃结果补入 `docs/Performance.md` 和本记录。
-6. **人工 RC 清单**：Windows 10 实机、macOS Apple Silicon 实机、Linux 桌面环境、三平台安装/启动/卸载仍需按 `docs/ReleaseProcess.md` 填写。
+2. **F-AUD-04（真实设备热插拔）**：枚举/切换/回退逻辑与单测/安装器验证已具备，实体 USB DAC/蓝牙/系统切换的 RC 清单未执行。
+3. **F-UI-08（多屏/缩放/拖拽/置顶/透明度）**：实现和配置存在，多屏、系统缩放、真实窗口拖拽需人工 RC。
+4. **8 小时 soak**：后台任务运行中；完成后需把样本数、内存漂移与无崩溃结果补入 `docs/Performance.md` 和本记录。
+5. **人工 RC 清单**：Windows 10 实机、macOS Apple Silicon 实机、Linux 桌面环境、三平台安装/启动/卸载仍需按 `docs/ReleaseProcess.md` 填写。
 
 ## 6. T3-09 结论
 
-- **T3-09 尚未关闭**：53 项 P0 中已具备实现与自动/构建证据的有 47 项；上述 6 条仍为 T3-09 的关闭项。
+- **T3-09 尚未关闭**：53 项 P0 中已具备实现与自动/构建证据的有 48 项；上述 5 条仍为 T3-09 的关闭项。
 - 未发现阻断级/严重级代码缺陷；T3-10（缓冲区与发布）尚未开始。
 
 更新约定：关闭每一项后同步更新 §3 的 P0 表、§4 的 US 表、`docs/TestPlan.md` 与 `docs/Performance.md`，并在 PR 中附上对应 CI/运行链接。
