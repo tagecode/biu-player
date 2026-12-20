@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import {
   ListMusic,
   LoaderCircle,
@@ -18,9 +18,10 @@ import type { PlaybackMode } from '@shared/types'
 import { useI18n } from '@renderer/lib/i18n'
 import { cn, formatDuration } from '@renderer/lib/utils'
 import { usePlaybackStore } from '@renderer/store/playback-store'
-import QueueDialog from './QueueDialog'
 import { Button } from './ui/button'
 import { Slider } from './ui/slider'
+
+const QueueDialog = lazy(() => import('./QueueDialog'))
 
 const MODE_ORDER: PlaybackMode[] = ['sequence', 'repeat-all', 'repeat-one', 'shuffle']
 
@@ -314,7 +315,11 @@ export default function PlayerBar(): React.JSX.Element {
           />
         </div>
       </footer>
-      <QueueDialog open={queueOpen} onOpenChange={setQueueOpen} />
+      {queueOpen ? (
+        <Suspense fallback={null}>
+          <QueueDialog open={queueOpen} onOpenChange={setQueueOpen} />
+        </Suspense>
+      ) : null}
     </>
   )
 }

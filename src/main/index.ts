@@ -51,6 +51,10 @@ app.setName(APP_DISPLAY_NAME)
 installOfflineSwitches(app.commandLine)
 if (app.isPackaged) {
   app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE localhost')
+  // The player uses almost no 2D canvas; keeping rasterization in-process and
+  // software-only saves a measurable amount of memory on the idle shell.
+  app.commandLine.appendSwitch('disable-oop-rasterization')
+  app.commandLine.appendSwitch('disable-accelerated-2d-canvas')
 }
 
 let appPaths: AppPaths | null = null

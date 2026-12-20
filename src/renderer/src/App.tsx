@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type DragEvent as ReactDragEvent } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent
+} from 'react'
 import { Music2, Upload } from 'lucide-react'
 import { useI18n } from '@renderer/lib/i18n'
 import { importPathsWithNotice } from '@renderer/lib/library-actions'
@@ -11,12 +18,13 @@ import { usePlaylistStore } from '@renderer/store/playlist-store'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
 import MainPanel from './components/MainPanel'
-import PlaylistPanel from './components/PlaylistPanel'
 import LyricsPanel from './components/LyricsPanel'
 import PlayerBar from './components/PlayerBar'
-import SettingsDialog from './components/SettingsDialog'
 import NoticeToast from './components/NoticeToast'
 import { Button } from './components/ui/button'
+
+const PlaylistPanel = lazy(() => import('./components/PlaylistPanel'))
+const SettingsDialog = lazy(() => import('./components/SettingsDialog'))
 
 function LoadingScreen(): React.JSX.Element {
   const { t } = useI18n()
@@ -83,6 +91,7 @@ function App(): React.JSX.Element {
   const initialized = useAppStore((state) => state.initialized)
   const loading = useAppStore((state) => state.loading)
   const error = useAppStore((state) => state.error)
+  const settingsOpen = useAppStore((state) => state.settingsOpen)
   const appInfo = useAppStore((state) => state.appInfo)
   const init = useAppStore((state) => state.init)
   const activePlaylistId = usePlaylistStore((state) => state.activePlaylistId)
@@ -223,14 +232,24 @@ function App(): React.JSX.Element {
         <>
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {config.layout.showSidebar ? <Sidebar /> : null}
-            {activePlaylistId === null ? <MainPanel /> : <PlaylistPanel key={activePlaylistId} />}
+            {activePlaylistId === null ? (
+              <MainPanel />
+            ) : (
+              <Suspense fallback={<div className="min-h-0 flex-1" />}>
+                <PlaylistPanel key={activePlaylistId} />
+              </Suspense>
+            )}
             {config.layout.showLyrics ? <LyricsPanel /> : null}
           </div>
           <PlayerBar />
         </>
       )}
 
-      <SettingsDialog />
+      {settingsOpen ? (
+        <Suspense fallback={null}>
+          <SettingsDialog />
+        </Suspense>
+      ) : null}
       <NoticeToast />
       {draggingFiles ? (
         <div

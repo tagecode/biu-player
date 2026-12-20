@@ -105,5 +105,9 @@ linux:
   artifactName: BiuPlayer_${version}_linux_x64.${ext}
 
 npmRebuild: false
+electronLanguages:
+  - en-US
+  - zh-CN
+  - zh-TW
 electronDownload:
   mirror: https://npmmirror.com/mirrors/electron/

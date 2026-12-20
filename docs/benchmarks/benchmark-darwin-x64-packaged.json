@@ -1,0 +1,176 @@
+{
+  "generatedAt": "2026-12-20T19:53:32.086Z",
+  "platform": "darwin",
+  "arch": "x64",
+  "environment": {
+    "osRelease": "25.5.0",
+    "cpuModel": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "logicalCpus": 12,
+    "totalMemoryMb": 16384,
+    "nodeVersion": "v24.21.0",
+    "electronVersion": "44.13.3",
+    "appVersion": "0.1.0",
+    "build": "electron-builder packaged app via Playwright",
+    "benchmarkTarget": "packaged",
+    "audioBackend": "null"
+  },
+  "startup": {
+    "emptyColdMs": 1168.4681420000002,
+    "emptyWarmMs": 1184.1017690000008,
+    "idleSettleSeconds": 60,
+    "emptyIdleMemoryMb": 295.80078125,
+    "emptyIdleWorkingSetMb": 380.7109375,
+    "memoryMetric": "footprint",
+    "library100kShellMs": 1367.1122679999971,
+    "library100kFirstTrackMs": 2157.824145999999
+  },
+  "typicalPlayback": {
+    "electron": {
+      "totalCpuPercent": 0,
+      "totalMemoryMb": 416.36328125,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0,
+          "memoryMb": 149.92578125
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0,
+          "memoryMb": 103.12109375
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "memoryMb": 28.66015625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0,
+          "memoryMb": 134.65625
+        }
+      ],
+      "footprintMb": 282.0859375,
+      "memoryMetric": "footprint"
+    },
+    "engine": {
+      "cpuPercent": 0.6,
+      "rssMb": 6.8828125,
+      "processes": 1
+    }
+  },
+  "library100k": {
+    "memoryAfterLoadMb": 390.09375,
+    "memoryAfterLoadWorkingSetMb": 417.71484375,
+    "search": {
+      "pagedList": {
+        "medianMs": 31.870931999990717,
+        "valuesMs": [
+          32.1203819999937, 31.41764000002877, 31.058413999999175, 32.07279999999446,
+          31.870931999990717
+        ],
+        "total": 100000,
+        "returned": 500
+      },
+      "titleSearch": {
+        "medianMs": 75.12366499999189,
+        "valuesMs": [
+          75.58548199999495, 73.64083700001356, 75.09743500000332, 75.12366499999189,
+          75.41020600000047
+        ],
+        "total": 1,
+        "returned": 1
+      },
+      "artistSearch": {
+        "medianMs": 70.87544000000344,
+        "valuesMs": [
+          70.79778600001009, 72.72452499999781, 70.87544000000344, 71.46261799999047,
+          67.99689299997408
+        ],
+        "total": 100000,
+        "returned": 500
+      }
+    },
+    "artistGroups": {
+      "count": 1,
+      "medianMs": 12.602455999993253
+    }
+  },
+  "playback": {
+    "engine": {
+      "cpuPercent": 0.5,
+      "rssMb": 6.80859375,
+      "processes": 1
+    },
+    "electron": {
+      "totalCpuPercent": 0.5752684562512819,
+      "totalMemoryMb": 505.8671875,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0.06395188820377597,
+          "memoryMb": 228.34375
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0.2946726422443064,
+          "memoryMb": 111.0859375
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0.0002691252618838502,
+          "memoryMb": 28.5546875
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0.21637480054131572,
+          "memoryMb": 137.8828125
+        }
+      ],
+      "footprintMb": 478.48828125,
+      "memoryMetric": "footprint"
+    }
+  },
+  "scroll": {
+    "averageMs": 16.66166666679912,
+    "p95Ms": 18.600000023841858,
+    "maxMs": 19.199999928474426,
+    "longTasks": 0
+  },
+  "scan10000Files": {
+    "addDirectoriesMs": 5.255406000011135,
+    "scanMs": 4803.511032000009,
+    "filesScanned": 10000,
+    "tracksFound": 10000,
+    "errors": 0,
+    "summaryTracks": 10000,
+    "electron": {
+      "totalCpuPercent": 0,
+      "totalMemoryMb": 467.54296875,
+      "processes": [
+        {
+          "type": "Browser",
+          "cpuPercent": 0,
+          "memoryMb": 206.94921875
+        },
+        {
+          "type": "GPU",
+          "cpuPercent": 0,
+          "memoryMb": 99.9765625
+        },
+        {
+          "type": "Utility",
+          "cpuPercent": 0,
+          "memoryMb": 28.5625
+        },
+        {
+          "type": "Tab",
+          "cpuPercent": 0,
+          "memoryMb": 132.0546875
+        }
+      ],
+      "footprintMb": 430.265625,
+      "memoryMetric": "footprint"
+    }
+  }
+}

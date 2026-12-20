@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2026-12-20T19:10:16.246Z",
+  "startedAt": "2026-12-20T19:09:01.240Z",
+  "durationSeconds": 75,
+  "requestedDurationSeconds": 70,
+  "sampleIntervalSeconds": 15,
+  "finalPlaybackStatus": "playing",
+  "platform": "darwin",
+  "arch": "x64",
+  "environment": {
+    "osRelease": "25.5.0",
+    "cpuModel": "Intel(R) Core(TM) i7-9750H CPU @ 2.60GHz",
+    "logicalCpus": 12,
+    "totalMemoryMb": 16384,
+    "nodeVersion": "v24.21.0",
+    "electronVersion": "44.13.3",
+    "appVersion": "0.1.0",
+    "audioBackend": "null"
+  },
+  "samples": 5,
+  "initial": {
+    "electronMemoryMb": 454.9375,
+    "engineRssMb": 10.80078125
+  },
+  "final": {
+    "electronMemoryMb": 426.25390625,
+    "engineRssMb": 10.87890625
+  },
+  "peakElectronMemoryMb": 454.9375
+}

@@ -37,7 +37,11 @@
     "build:linux": "pnpm run build && electron-builder --linux",
     "build:engine": "cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release && cmake --build engine/build --config Release",
     "test:engine": "ctest --test-dir engine/build --output-on-failure",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "benchmark": "pnpm run build && playwright test -c playwright.benchmark.config.ts",
+    "benchmark:run": "playwright test -c playwright.benchmark.config.ts",
+    "soak": "pnpm run build && playwright test -c playwright.soak.config.ts",
+    "soak:run": "playwright test -c playwright.soak.config.ts"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",

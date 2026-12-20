@@ -36,10 +36,12 @@ export function createAppEnv(userDataDir: string): Record<string, string> {
 export async function launchApp(userDataDir: string): Promise<RunningApp> {
   const env = createAppEnv(userDataDir)
 
-  const args = process.env.BIU_E2E_NO_SANDBOX === '1' ? ['--no-sandbox'] : []
+  const args: string[] = []
+  if (process.env.BIU_E2E_NO_SANDBOX === '1') args.push('--no-sandbox')
+  const packagedExecutable = process.env.BIU_E2E_EXECUTABLE?.trim()
   const app = await electron.launch({
-    executablePath: electronExecutable,
-    args: [...args, process.cwd()],
+    executablePath: packagedExecutable || electronExecutable,
+    args: packagedExecutable ? args : [...args, process.cwd()],
     env
   })
   const page = await app.firstWindow()
@@ -98,7 +100,7 @@ export function seedLibrary(userDataDir: string, count: number): void {
           now,
           now,
           now,
-          title.toLowerCase(),
+          `${title} E2E Artist E2E Album E2E Album Artist Electronic`.toLowerCase(),
           '',
           ''
         )

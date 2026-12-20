@@ -5,6 +5,8 @@
     "tests/**/*.tsx",
     "vitest.config.mts",
     "playwright.config.ts",
+    "playwright.benchmark.config.ts",
+    "playwright.soak.config.ts",
     "src/preload/*.d.ts"
   ],
   "compilerOptions": {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowDown,
@@ -22,9 +22,10 @@ import { usePlaybackStore } from '@renderer/store/playback-store'
 import EmptyLibrary from './EmptyLibrary'
 import LibraryGroups from './LibraryGroups'
 import ScanStatus from './ScanStatus'
-import TrackList from './TrackList'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
+
+const TrackList = lazy(() => import('./TrackList'))
 
 const PAGE_SIZE = 500
 
@@ -415,13 +416,21 @@ export default function MainPanel(): React.JSX.Element {
                 description={t('library.noResultsDescription')}
               />
             ) : (
-              <TrackList
-                total={total}
-                getTrack={getTrackAt}
-                scrollRef={scrollerRef}
-                onPlay={handlePlay}
-                onRangeChange={handleRangeChange}
-              />
+              <Suspense
+                fallback={
+                  <div className="mt-10 flex justify-center py-10 text-muted/60">
+                    <LoaderCircle className="h-5 w-5 animate-spin" />
+                  </div>
+                }
+              >
+                <TrackList
+                  total={total}
+                  getTrack={getTrackAt}
+                  scrollRef={scrollerRef}
+                  onPlay={handlePlay}
+                  onRangeChange={handleRangeChange}
+                />
+              </Suspense>
             )}
           </>
         ) : (
