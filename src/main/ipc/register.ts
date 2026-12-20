@@ -1,0 +1,376 @@
+import { BrowserWindow, app, dialog, ipcMain, nativeTheme } from 'electron'
+import { IPC } from '@shared/ipc'
+import {
+  AUDIO_FILE_FILTER,
+  type LibraryGroupView,
+  type TrackFilter,
+  type TrackQuery,
+  type TrackSortField
+} from '@shared/library'
+import type { AppConfig, DeepPartial, PlaybackMode } from '@shared/types'
+import { APP_DISPLAY_NAME, APP_PRODUCT_NAME, type AppPaths } from '../services/app-paths'
+import type { ConfigStore } from '../services/config-store'
+import type { LibraryService } from '../services/library-service'
+import type { PlaybackService } from '../services/playback-service'
+import { getWindowState, sendWindowState } from '../window'
+
+interface IpcContext {
+  configStore: ConfigStore
+  appPaths: AppPaths
+  libraryService: LibraryService
+  playbackService: PlaybackService
+}
+
+const GROUP_VIEWS: readonly LibraryGroupView[] = [
+  'albums',
+  'artists',
+  'album-artists',
+  'genres',
+  'years',
+  'folders'
+]
+
+const PLAYBACK_MODES: readonly PlaybackMode[] = ['sequence', 'repeat-all', 'repeat-one', 'shuffle']
+
+const SORT_FIELDS: readonly TrackSortField[] = [
+  'title',
+  'artist',
+  'album',
+  'albumArtist',
+  'year',
+  'durationMs',
+  'addedAt',
+  'filename',
+  'format'
+]
+
+function windowForSender(sender: Electron.WebContents): BrowserWindow {
+  const window = BrowserWindow.fromWebContents(sender)
+  if (!window) {
+    throw new Error('IPC sender is not attached to a window')
+  }
+  return window
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function parseGroupView(value: unknown): LibraryGroupView {
+  if (typeof value !== 'string' || !GROUP_VIEWS.includes(value as LibraryGroupView)) {
+    throw new Error('Invalid library view')
+  }
+  return value as LibraryGroupView
+}
+
+function parseSearch(value: unknown): string {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'string') {
+    throw new Error('Invalid search query')
+  }
+  return value.slice(0, 500)
+}
+
+function parseDirectoryList(value: unknown): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== 'string')) {
+    throw new Error('Invalid directory list')
+  }
+  return value.slice(0, 100) as string[]
+}
+
+function parseTrackFilter(value: unknown): TrackFilter {
+  if (!isRecord(value)) {
+    throw new Error('Invalid track filter')
+  }
+  const filter: TrackFilter = {}
+  for (const key of ['album', 'artist', 'albumArtist', 'genre'] as const) {
+    const entry = value[key]
+    if (entry !== undefined) {
+      if (typeof entry !== 'string') throw new Error(`Invalid ${key} filter`)
+      filter[key] = entry
+    }
+  }
+  if ('year' in value) {
+    if (value.year !== null && typeof value.year !== 'number') {
+      throw new Error('Invalid year filter')
+    }
+    if (typeof value.year === 'number' && !Number.isFinite(value.year)) {
+      throw new Error('Invalid year filter')
+    }
+    filter.year = value.year as number | null
+  }
+  if ('directoryId' in value) {
+    if (
+      typeof value.directoryId !== 'number' ||
+      !Number.isInteger(value.directoryId) ||
+      value.directoryId < 0
+    ) {
+      throw new Error('Invalid directory filter')
+    }
+    filter.directoryId = value.directoryId
+  }
+  return filter
+}
+
+function parseTrackId(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
+    throw new Error('Invalid track id')
+  }
+  return value
+}
+
+function parsePlaybackMode(value: unknown): PlaybackMode {
+  if (typeof value !== 'string' || !PLAYBACK_MODES.includes(value as PlaybackMode)) {
+    throw new Error('Invalid playback mode')
+  }
+  return value as PlaybackMode
+}
+
+function parseDeviceId(value: unknown): string | null {
+  if (value === null) {
+    return null
+  }
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new Error('Invalid output device id')
+  }
+  return value.trim()
+}
+
+function parseFiniteNumber(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`Invalid ${label}`)
+  }
+  return value
+}
+
+function parseTrackQuery(value: unknown): TrackQuery {
+  if (!isRecord(value)) {
+    throw new Error('Invalid track query')
+  }
+  const query: TrackQuery = {}
+  if (value.search !== undefined) {
+    if (typeof value.search !== 'string') throw new Error('Invalid search query')
+    query.search = value.search.slice(0, 500)
+  }
+  if (value.filter !== undefined) {
+    query.filter = parseTrackFilter(value.filter)
+  }
+  if (value.sortBy !== undefined) {
+    if (typeof value.sortBy !== 'string' || !SORT_FIELDS.includes(value.sortBy as TrackSortField)) {
+      throw new Error('Invalid sort field')
+    }
+    query.sortBy = value.sortBy as TrackSortField
+  }
+  if (value.sortDirection !== undefined) {
+    if (value.sortDirection !== 'asc' && value.sortDirection !== 'desc') {
+      throw new Error('Invalid sort direction')
+    }
+    query.sortDirection = value.sortDirection
+  }
+  if (value.limit !== undefined) {
+    if (
+      typeof value.limit !== 'number' ||
+      !Number.isInteger(value.limit) ||
+      value.limit < 1 ||
+      value.limit > 5000
+    ) {
+      throw new Error('Invalid limit')
+    }
+    query.limit = value.limit
+  }
+  if (value.offset !== undefined) {
+    if (typeof value.offset !== 'number' || !Number.isInteger(value.offset) || value.offset < 0) {
+      throw new Error('Invalid offset')
+    }
+    query.offset = value.offset
+  }
+  return query
+}
+
+export function registerIpcHandlers({
+  configStore,
+  appPaths,
+  libraryService,
+  playbackService
+}: IpcContext): void {
+  ipcMain.handle(IPC.appInfo, () => ({
+    name: APP_PRODUCT_NAME,
+    displayName: APP_DISPLAY_NAME,
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    node: process.versions.node,
+    platform: process.platform,
+    arch: process.arch,
+    userDataPath: appPaths.dataDir,
+    isPackaged: app.isPackaged,
+    isPortable: appPaths.portable,
+    isE2E: process.env.BIU_E2E === '1'
+  }))
+
+  ipcMain.handle(IPC.configGet, () => configStore.get())
+
+  ipcMain.handle(IPC.configUpdate, (_event, patch: unknown) => {
+    if (!isRecord(patch)) {
+      throw new Error('Invalid config patch')
+    }
+
+    return configStore.update(patch as DeepPartial<AppConfig>)
+  })
+
+  ipcMain.handle(IPC.windowState, (event) => getWindowState(windowForSender(event.sender)))
+
+  ipcMain.handle(IPC.windowMinimize, (event) => {
+    windowForSender(event.sender).minimize()
+  })
+
+  ipcMain.handle(IPC.windowToggleMaximize, (event) => {
+    const window = windowForSender(event.sender)
+    if (window.isMaximized()) {
+      window.unmaximize()
+    } else {
+      window.maximize()
+    }
+    sendWindowState(window)
+  })
+
+  ipcMain.handle(IPC.windowClose, (event) => {
+    windowForSender(event.sender).close()
+  })
+
+  ipcMain.handle(IPC.windowSetAlwaysOnTop, (event, value: unknown) => {
+    if (typeof value !== 'boolean') {
+      throw new Error('Invalid always-on-top value')
+    }
+    const window = windowForSender(event.sender)
+    window.setAlwaysOnTop(value)
+    configStore.update({ window: { alwaysOnTop: value } })
+    sendWindowState(window)
+    return getWindowState(window)
+  })
+
+  ipcMain.handle(IPC.windowSetOpacity, (event, value: unknown) => {
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      throw new Error('Invalid opacity value')
+    }
+    const opacity = Math.min(1, Math.max(0.35, value))
+    const window = windowForSender(event.sender)
+    try {
+      window.setOpacity(opacity)
+    } catch {
+      // Not supported on every Linux compositor.
+    }
+    configStore.update({ window: { opacity } })
+    sendWindowState(window)
+    return getWindowState(window)
+  })
+
+  ipcMain.handle(IPC.dialogSelectMusicFolders, async (event) => {
+    const window = windowForSender(event.sender)
+    const result = await dialog.showOpenDialog(window, {
+      properties: ['openDirectory', 'multiSelections']
+    })
+    return result.canceled ? [] : result.filePaths
+  })
+
+  ipcMain.handle(IPC.dialogSelectMusicFiles, async (event) => {
+    const window = windowForSender(event.sender)
+    const result = await dialog.showOpenDialog(window, {
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        {
+          name: AUDIO_FILE_FILTER.name,
+          extensions: [...AUDIO_FILE_FILTER.extensions]
+        }
+      ]
+    })
+    return result.canceled ? [] : result.filePaths
+  })
+
+  ipcMain.handle(IPC.libraryGetDirectories, () => libraryService.getDirectories())
+  ipcMain.handle(IPC.libraryRemoveDirectory, (_event, value: unknown) => {
+    if (typeof value !== 'number' || !Number.isInteger(value)) {
+      throw new Error('Invalid directory id')
+    }
+    libraryService.removeDirectory(value)
+  })
+  ipcMain.handle(IPC.libraryAddDirectories, (_event, value: unknown) =>
+    libraryService.addDirectories(parseDirectoryList(value))
+  )
+  ipcMain.handle(IPC.libraryGetSummary, () => libraryService.getSummary())
+  ipcMain.handle(IPC.libraryGetProgress, () => libraryService.getProgress())
+  ipcMain.handle(IPC.libraryGetGroups, (_event, view: unknown, search: unknown) =>
+    libraryService.getGroups(parseGroupView(view), parseSearch(search))
+  )
+  ipcMain.handle(IPC.libraryQueryTracks, (_event, value: unknown) =>
+    libraryService.queryTracks(parseTrackQuery(value))
+  )
+  ipcMain.handle(IPC.libraryStartScan, () => libraryService.startScan())
+  ipcMain.handle(IPC.libraryPauseScan, () => libraryService.pauseScan())
+  ipcMain.handle(IPC.libraryResumeScan, () => libraryService.resumeScan())
+  ipcMain.handle(IPC.libraryCancelScan, () => libraryService.cancelScan())
+
+  const broadcast = (channel: string, payload?: unknown): void => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      if (!window.webContents.isDestroyed()) {
+        window.webContents.send(channel, payload)
+      }
+    }
+  }
+
+  libraryService.onProgress((progress) => broadcast(IPC.libraryProgress, progress))
+  libraryService.onChanged(() => broadcast(IPC.libraryChanged))
+
+  const applyConfig = (config: AppConfig): void => {
+    nativeTheme.themeSource = config.theme
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.setBackgroundColor(config.theme === 'dark' ? '#141915' : '#f2ecdf')
+      window.setAlwaysOnTop(config.window.alwaysOnTop)
+      try {
+        window.setOpacity(config.window.opacity)
+      } catch {
+        // Not supported on every Linux compositor.
+      }
+      if (!window.webContents.isDestroyed()) {
+        window.webContents.send(IPC.configChanged, config)
+      }
+      sendWindowState(window)
+    }
+  }
+  configStore.subscribe(applyConfig)
+
+  ipcMain.handle(IPC.playbackGetState, () => playbackService.getState())
+  ipcMain.handle(IPC.playbackPlayTrack, (_event, trackId: unknown, query: unknown) =>
+    playbackService.playTrack(
+      parseTrackId(trackId),
+      query === undefined ? undefined : parseTrackQuery(query)
+    )
+  )
+  ipcMain.handle(IPC.playbackPlay, () => playbackService.play())
+  ipcMain.handle(IPC.playbackPause, () => playbackService.pause())
+  ipcMain.handle(IPC.playbackStop, () => playbackService.stop())
+  ipcMain.handle(IPC.playbackNext, () => playbackService.next())
+  ipcMain.handle(IPC.playbackPrevious, () => playbackService.previous())
+  ipcMain.handle(IPC.playbackSeek, (_event, positionMs: unknown) =>
+    playbackService.seek(parseFiniteNumber(positionMs, 'seek position'))
+  )
+  ipcMain.handle(IPC.playbackSetVolume, (_event, volume: unknown) =>
+    playbackService.setVolume(parseFiniteNumber(volume, 'volume'))
+  )
+  ipcMain.handle(IPC.playbackSetMuted, (_event, muted: unknown) => {
+    if (typeof muted !== 'boolean') {
+      throw new Error('Invalid mute value')
+    }
+    return playbackService.setMuted(muted)
+  })
+  ipcMain.handle(IPC.playbackSetMode, (_event, mode: unknown) =>
+    playbackService.setMode(parsePlaybackMode(mode))
+  )
+  ipcMain.handle(IPC.playbackGetDevices, () => playbackService.getDevices())
+  ipcMain.handle(IPC.playbackSelectDevice, (_event, id: unknown) =>
+    playbackService.selectDevice(parseDeviceId(id))
+  )
+
+  playbackService.onStateChanged((state) => broadcast(IPC.playbackStateChanged, state))
+  playbackService.onDeviceChanged((event) => broadcast(IPC.playbackDeviceChanged, event))
+}

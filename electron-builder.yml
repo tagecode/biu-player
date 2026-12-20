@@ -1,0 +1,105 @@
+appId: com.biuplayer.app
+productName: 博音音乐播放器
+copyright: Copyright © 2026 BiuPlayer contributors
+
+directories:
+  buildResources: build
+  output: dist
+
+files:
+  - '!**/.vscode/*'
+  - '!src/**'
+  - '!tests/**'
+  - '!docs/**'
+  - '!engine/**'
+  - '!scripts/**'
+  - '!build/**'
+  - '!coverage/**'
+  - '!test-results/**'
+  - '!playwright-report/**'
+  - '!out/**/*.map'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md,THIRD_PARTY_NOTICES.md}'
+  - '!{.env,.env.*,.npmrc,pnpm-lock.yaml,pnpm-workspace.yaml}'
+  - '!electron-builder.yml'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,tsconfig.test.json,vitest.config.mts,playwright.config.ts}'
+  - '!{.editorconfig,.gitignore,.nvmrc}'
+  - '!.github/**'
+
+asarUnpack:
+  - resources/**
+  - out/main/**
+  - '**/*.node'
+
+extraResources:
+  - from: engine/build-static
+    to: engine
+    filter:
+      - biu-audio-engine
+      - biu-audio-engine.exe
+  - from: LICENSE
+    to: LICENSE
+  - from: THIRD_PARTY_NOTICES.md
+    to: THIRD_PARTY_NOTICES.md
+  - from: engine/third_party/miniaudio/LICENSE
+    to: licenses/miniaudio.LICENSE
+  - from: engine/third_party/nlohmann/LICENSE.MIT
+    to: licenses/nlohmann.MIT
+  - from: licenses/ffmpeg
+    to: licenses/ffmpeg
+
+win:
+  executableName: biu-player
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: zip
+      arch:
+        - x64
+  artifactName: BiuPlayer_${version}_win64_portable.${ext}
+
+nsis:
+  artifactName: BiuPlayer_${version}_win64_setup.${ext}
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  deleteAppDataOnUninstall: false
+  runAfterFinish: true
+
+mac:
+  executableName: BiuPlayer
+  category: public.app-category.music
+  target:
+    - target: dmg
+      arch:
+        - x64
+        - arm64
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  notarize: false
+
+dmg:
+  artifactName: BiuPlayer_${version}_mac_${arch}.${ext}
+
+linux:
+  executableName: biu-player
+  category: AudioVideo
+  synopsis: 本地优先的宋式美学无损音乐播放器
+  maintainer: BiuPlayer contributors <biuplayer@users.noreply.github.com>
+  target:
+    - target: AppImage
+      arch:
+        - x64
+    - target: deb
+      arch:
+        - x64
+    - target: rpm
+      arch:
+        - x64
+  artifactName: BiuPlayer_${version}_linux_x64.${ext}
+
+npmRebuild: false
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/

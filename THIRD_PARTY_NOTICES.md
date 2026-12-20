@@ -1,0 +1,44 @@
+# Third-party notices
+
+BiuPlayer itself is licensed under the MIT License (see `LICENSE`).
+
+## Audio engine
+
+The standalone `biu-audio-engine` process uses the following components.
+
+### FFmpeg 7.1.1
+
+- Libraries: `libavformat`, `libavcodec`, `libavutil`, `libswresample`
+- License: LGPL-2.1-or-later. Release builds use a minimal static build configured
+  with `--disable-gpl --disable-nonfree --disable-version3` by
+  `engine/scripts/build-ffmpeg.sh`.
+- Upstream source: <https://ffmpeg.org/releases/ffmpeg-7.1.1.tar.xz>
+- License texts are distributed with the application under `licenses/ffmpeg/`.
+
+The project's FFmpeg build intentionally excludes GPL, nonfree, and LGPLv3-only
+components. Homebrew's FFmpeg is used only as a local development dependency; it
+is not copied into release packages.
+
+### miniaudio 0.11.26
+
+- Dual-licensed under the Unlicense (public domain) or MIT No Attribution.
+- License text: `licenses/miniaudio.LICENSE`.
+- The engine uses only the shared-mode output backend and does not enable
+  miniaudio decoding, encoding, generation, or resource management.
+
+### nlohmann/json 3.12.0
+
+- MIT License; license text: `licenses/nlohmann.MIT`.
+- Used for the engine's newline-delimited JSON-RPC protocol.
+
+## Application runtime
+
+BiuPlayer distributes Electron (MIT), Chromium (BSD-3-Clause and other
+licenses), Node.js (MIT), and third-party npm packages. Electron's own license
+files are included by electron-builder with the packaged application. The
+project's production npm dependencies retain their respective licenses; the
+`pnpm-lock.yaml` file records exactly which versions are used.
+
+This file is a notice and build record, not legal advice. The authoritative
+license text for each component is the license shipped with that component's
+source or package.

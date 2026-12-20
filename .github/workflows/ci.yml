@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.28.5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Linux runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          pnpm exec playwright install-deps chromium
+
+      - name: Build audio engine
+        run: |
+          sudo apt-get install -y cmake g++ pkg-config libavformat-dev libavcodec-dev libavutil-dev libswresample-dev ffmpeg
+          cmake -S engine -B engine/build -DCMAKE_BUILD_TYPE=Release -DBIU_BUILD_TESTS=ON
+          cmake --build engine/build -j
+          ctest --test-dir engine/build --output-on-failure
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Unit tests
+        run: pnpm run test:unit
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Electron E2E
+        run: xvfb-run -a pnpm exec playwright test
+        env:
+          BIU_E2E_NO_SANDBOX: '1'
+
+      - name: Upload E2E artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7

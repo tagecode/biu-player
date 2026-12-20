@@ -1,0 +1,23 @@
+node_modules
+dist
+out
+.DS_Store
+.eslintcache
+*.log*
+*.tsbuildinfo
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+# Test and build outputs
+/coverage/
+/engine/build/
+/engine/build-static/
+/engine/third_party/ffmpeg/
+
+# Local agent/skill installation
+/.agents/
