@@ -1,0 +1,105 @@
+# BiuPlayer 测试计划（MVP）
+
+本文档记录 `0.1.0` 测试分层、E2E 场景矩阵、固定夹具、失败产物与复现方式。任务卡见 [Mvp.md](Mvp.md) 的 T3-01、T3-02；完整需求见 [Prd.md](Prd.md)。
+
+## 1. 测试分层与当前基线
+
+| 层级                | 工具                  | 命令                 | 当前覆盖重点                                                                                                                                              |
+| ------------------- | --------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 引擎单元/冒烟       | CTest / Python e2e    | `pnpm test:engine`   | 解码单元、协议、null 输出、列设备/切设备、损坏文件处理、退出与恢复                                                                                        |
+| 主进程/共享逻辑单元 | Vitest                | `pnpm test:unit`     | 配置归一化、路径边界、目录解析、SQLite 迁移/隔离、曲库/播放列表/队列仓储、播放状态机、引擎客户端、LRC 解析、编码识别、IPC 校验、网络守卫、许可证/网络审计 |
+| 覆盖率门槛          | Vitest + V8 coverage  | `pnpm test:coverage` | 核心逻辑整体阈值 60；关键模块行覆盖 80（`vitest.config.mts`）                                                                                             |
+| 桌面 E2E            | Playwright + Electron | `pnpm test:e2e`      | 真实 Electron 窗口、IPC、SQLite、引擎子进程、无头音频（null 后端）、虚拟滚动与本地文件                                                                    |
+
+最近一次本地基线（macOS，2026-12-21）：
+
+- Vitest：22 个文件、125 项通过；核心逻辑整体 84.8% statements / 86.22% lines。
+- 引擎：`engine/build` 下 CTest 2/2 通过。
+- E2E：29 项通过（含新增的 `core-smoke.spec.ts`）。
+
+> 数字随测试补充会变化；以 CI 和本地命令输出为准。
+
+## 2. 环境与固定夹具
+
+E2E 启动方式见 [helpers.ts](../tests/e2e/helpers.ts)：
+
+- 每个场景创建独立临时 `BIU_USER_DATA_DIR`，不读写开发机上的真实曲库。
+- 每个场景使用独立临时音乐目录，退出后删除；不依赖网络或仓库中的二进制音频文件。
+- 音频夹具由 `writeSineWav()` 生成确定性的 440Hz 正弦 WAV；错误文件由固定字节生成（如无效 M4A 文件头）。
+- LRC 夹具在测试内写出 UTF-8 文本；十万曲库夹具由 `seedLibrary()` 直接向测试库写入 100,000 行，保证规模测试可重复。
+- 默认设置 `BIU_AUDIO_NULL=1`，走引擎 null 输出，使播放、暂停、seek、切歌、队列和歌词测试不依赖真实声卡。
+- CI/Linux 下通过 `BIU_E2E_NO_SANDBOX=1` 启动无头 Electron，并由 `xvfb-run -a` 提供显示。
+
+## 3. 核心 E2E 场景矩阵
+
+| 场景                                                                  | 主要文件                                                           | 固定夹具/断言                                                                                                                   |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| 核心路径：导入目录、扫描、损坏文件跳过、播放/暂停/seek/切歌、主题切换 | `core-smoke.spec.ts`                                               | 两个 3s WAV + 无效 M4A；验证 `tracksFound=2, errors=1`、曲目顺序、播放/暂停/seek 状态、`player-next` 切歌、`data-theme=dark`    |
+| 目录导入、扫描、播放/暂停                                             | `library-playback.spec.ts`                                         | 1.5s WAV；验证空库提示、扫描结果、播放状态与播放/暂停按钮 aria-label                                                            |
+| 增量扫描与缺失标记                                                    | `library-scan.spec.ts`                                             | 修改文件大小、新增文件、删除文件；验证增量计数、`missing` 标记                                                                  |
+| 扫描暂停/恢复/取消                                                    | `library-scan-controls.spec.ts`                                    | 大量 WAV；验证 phase、active、进度与最终数量一致                                                                                |
+| 十万曲库虚拟滚动                                                      | `library-virtualization.spec.ts`                                   | `seedLibrary(100000)`；验证只渲染可见行、跳到底部、搜索与排序                                                                   |
+| 歌词读取、逐行 seek、滚动、无歌词状态                                 | `lyrics.spec.ts`                                                   | LRC 文本、WAV；验证编码、行高亮、点击 seek、视口内滚动、错误态                                                                  |
+| 队列/模式/持久化                                                      | `queue.spec.ts`、`playback-modes.spec.ts`                          | 多首 WAV + 下一首/插播操作；验证顺序、循环、单曲循环、随机、重启恢复                                                            |
+| 播放失败自动跳过与恢复                                                | `playback-resilience.spec.ts`                                      | 扫描后再写坏文件；验证错误事件、自动跳到可播放曲目、引擎恢复                                                                    |
+| 播放列表管理/排序/上下文加入                                          | `playlists.spec.ts`、`playlist-context.spec.ts`                    | 多首 WAV；验证创建/重命名/删除/持久化、排序后的播放顺序、拖拽排序、删除与撤销、右键加入                                         |
+| 主题、语言、布局与重启保持                                            | `app.spec.ts`、`i18n.spec.ts`                                      | 固定 UI 操作；验证 DOM 属性、重启后的状态与界面文本                                                                             |
+| 设置中心、重置、设备与诊断                                            | `settings.spec.ts`、`audio-devices.spec.ts`、`diagnostics.spec.ts` | 设置导航、主题/重置/默认值、空输出设备切换、诊断包导出与崩溃提示                                                                |
+| 单实例/外部文件打开                                                   | `open-files.spec.ts`                                               | 启动第二个 Electron 进程并转发 `--play` / `--enqueue`                                                                           |
+| 托盘、关闭到托盘                                                      | `tray.spec.ts`                                                     | 通过 UI 切换 close-to-tray；验证窗口关闭后进程仍存活                                                                            |
+| 网络离线与安全                                                        | `network-security.spec.ts`                                         | 渲染层 fetch 外网被拒绝；本地资源仍可加载                                                                                       |
+| 性能预算                                                              | `performance.spec.ts`                                              | 100,000 曲库 + 播放中滚动采样；记录引擎/Electron CPU、内存、帧间隔与 long task（阈值见测试与 [Performance.md](Performance.md)） |
+
+### 失败产物与 trace
+
+`playwright.config.ts` 固定：
+
+- `trace: retain-on-failure`
+- `screenshot: only-on-failure`
+- `video: off`
+- `workers: 1`；CI 开启 1 次重试。
+
+失败时 Playwright 在 `test-results/` 中保存截图、trace 与 `error-context.md`；CI 的失败步骤会上传 `playwright-test-results` artifact。需要主动采集 trace 时运行：
+
+```bash
+pnpm exec playwright test tests/e2e/core-smoke.spec.ts --trace on
+pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
+```
+
+## 4. CI 与质量门
+
+`.github/workflows/ci.yml` 的 `quality` job 在 Linux 上：
+
+1. 安装依赖与 Xvfb/Playwright Chromium 运行库。
+2. 构建 C++ 引擎并执行 `ctest`。
+3. 运行 ESLint、i18n 源扫描、网络审计、许可证审计、TypeScript 类型检查。
+4. 运行 `pnpm test:coverage`，始终上传 `coverage-report`。
+5. 运行 `pnpm build` 和 `xvfb-run -a pnpm exec playwright test`。
+6. E2E 失败时上传 `test-results/`。
+
+Windows/macOS 的构建与手工验收在 T3-07、T3-09 覆盖；本测试计划只保证 Linux CI 与当前 macOS 开发环境。
+
+## 5. 复现命令
+
+```bash
+pnpm install
+pnpm build:engine
+pnpm run test:engine
+pnpm test:unit
+pnpm test:coverage
+pnpm run build
+pnpm test:e2e
+```
+
+单场景复现：
+
+```bash
+pnpm exec playwright test tests/e2e/core-smoke.spec.ts
+pnpm exec playwright test tests/e2e/core-smoke.spec.ts --repeat-each 3
+```
+
+## 6. 已知不在自动化范围
+
+- 真实声卡的 CoreAudio / WASAPI / ALSA 输出、独占模式、位完美与 DoP 属于 T1-04/T3-04 的硬件验收，不在 null 后端 E2E 中。
+- Windows/Linux 的真实安装包、系统托盘和桌面集成在 T3-07/T3-09 手工验证。
+- 8 小时稳定性与三平台性能基准由 T3-04 执行并归档原始数据。

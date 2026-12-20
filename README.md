@@ -17,6 +17,7 @@
 - [功能清单](docs/FeatureList.md)
 - [原生模块与架构决策](docs/NativeModules.md)
 - [产品想法](docs/Idea.md)
+- [测试计划](docs/TestPlan.md)
 
 ## 环境
 
