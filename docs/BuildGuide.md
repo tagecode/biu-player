@@ -14,7 +14,7 @@ corepack prepare pnpm@11.28.5 --activate
 pnpm install
 ```
 
-`pnpm install` 的 `postinstall` 会安装 Electron 二进制并通过 `electron-builder install-app-deps` 处理原生依赖。如果 Electron 下载被缓存或网络中断，可单独重试：
+`pnpm install` 的 `postinstall` 会安装 Electron 二进制；`better-sqlite3` 使用 N-API 预编译二进制，安装阶段不再调用 `node-gyp`，避免被 `tar` 兼容性问题阻断。如果 Electron 下载被缓存或网络中断，可单独重试：
 
 ```bash
 pnpm run install:electron
