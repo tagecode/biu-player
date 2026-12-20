@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { translate } from '../../src/renderer/src/lib/i18n'
 import { enUS } from '../../src/renderer/src/locales/en-US'
 import { zhCN } from '../../src/renderer/src/locales/zh-CN'
 import { zhTW } from '../../src/renderer/src/locales/zh-TW'
@@ -30,6 +31,23 @@ describe('translations', () => {
         expect(dictionary[key].trim(), `${locale}:${key}`).not.toBe('')
         expect(placeholders(dictionary[key]), `${locale}:${key}`).toEqual(placeholders(sourceValue))
       }
+    }
+  })
+
+  it('falls back across shipped dictionaries before returning the raw key', () => {
+    const english = enUS as unknown as Record<string, string>
+    const chinese = zhCN as unknown as Record<string, string>
+    const originalEnglish = english['app.name']
+    const originalChinese = chinese['app.name']
+
+    try {
+      delete english['app.name']
+      expect(translate('en-US', 'app.name')).toBe(originalChinese)
+      delete chinese['app.name']
+      expect(translate('en-US', 'app.name')).toBe('app.name')
+    } finally {
+      english['app.name'] = originalEnglish
+      chinese['app.name'] = originalChinese
     }
   })
 })

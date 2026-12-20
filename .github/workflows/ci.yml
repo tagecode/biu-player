@@ -40,6 +40,9 @@ jobs:
       - name: Lint
         run: pnpm run lint
 
+      - name: i18n source scan
+        run: pnpm run check:i18n
+
       - name: Typecheck
         run: pnpm run typecheck
 

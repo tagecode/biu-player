@@ -46,14 +46,14 @@ export default function EmptyLibrary({
             />
             <div className="absolute inset-[70px] rounded-full border border-gold/25 bg-accent/90 shadow-[0_0_0_5px_rgba(255,248,238,0.05)]">
               <span className="absolute inset-0 grid place-items-center font-serif text-[39px] font-medium leading-none text-accent-foreground">
-                音
+                {t('brand.mark')}
               </span>
             </div>
             <span className="absolute left-[52px] top-[38px] h-2 w-2 rounded-full bg-white/25 blur-[2px]" />
           </div>
           <div className="absolute -left-3 bottom-3 h-8 w-8 rotate-[-8deg] rounded-[2px] border border-accent/35 bg-accent/10 shadow-[0_2px_0_rgba(0,0,0,0.03)]">
             <span className="grid h-full w-full place-items-center font-serif text-[11px] text-accent/75">
-              宋
+              {t('brand.seal')}
             </span>
           </div>
         </div>

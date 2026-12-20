@@ -444,7 +444,7 @@ export class LibraryRepository {
     for (const row of rows) {
       groups.push({
         key: `year:${row.year ?? 'unknown'}`,
-        label: row.year === null ? '未知年份' : String(row.year),
+        label: row.year === null ? '' : String(row.year),
         secondary: '',
         count: row.count,
         filter: { year: row.year }

@@ -66,7 +66,7 @@ export default function TitleBar(): React.JSX.Element {
     >
       <div className="flex min-w-0 items-center gap-3">
         <div className="grid h-6 w-6 shrink-0 place-items-center rounded-[2px] bg-accent font-serif text-[13px] font-semibold text-accent-foreground shadow-[inset_0_0_0_1px_rgba(255,255,255,0.18)]">
-          音
+          {t('brand.mark')}
         </div>
         <div className="flex min-w-0 flex-col leading-none">
           <span className="truncate font-serif text-[12px] font-semibold tracking-[0.18em] text-ink">

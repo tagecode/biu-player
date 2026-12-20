@@ -6,6 +6,8 @@ export const zhTW = {
   'app.subtitle': 'BIU PLAYER',
   'app.tagline': '本地無損 · 宋韻雅音',
   'app.motto': '大音希聲',
+  'brand.mark': '音',
+  'brand.seal': '宋',
   'app.loading': '正在整理這一室的清音…',
   'app.loadingDescription': '本地優先 · 離線可用 · 無帳號',
   'error.title': '啟動未成',

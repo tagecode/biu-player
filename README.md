@@ -34,6 +34,7 @@ pnpm dev
 
 ```bash
 pnpm lint
+pnpm check:i18n
 pnpm typecheck
 pnpm test:unit
 pnpm test:e2e

@@ -30,8 +30,14 @@ export function translate(
   key: TranslationKey,
   params?: TranslateParams
 ): string {
-  const dictionary = DICTIONARIES[language] ?? DICTIONARIES['zh-CN']
-  return interpolate(dictionary[key] ?? key, params)
+  // Fall back across every shipped dictionary before exposing a raw key.
+  // This keeps the UI readable if a future language pack omits a string.
+  const fallbackOrder: Language[] = [language, 'en-US', 'zh-CN']
+  for (const candidate of fallbackOrder) {
+    const value = DICTIONARIES[candidate]?.[key]
+    if (value !== undefined) return interpolate(value, params)
+  }
+  return key
 }
 
 export function useI18n(): { t: Translator; language: Language } {

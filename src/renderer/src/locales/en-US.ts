@@ -5,6 +5,8 @@ export const enUS = {
   'app.subtitle': 'BIU PLAYER',
   'app.tagline': 'Local lossless · Song dynasty grace',
   'app.motto': 'Great sound is rare to hear',
+  'brand.mark': '音',
+  'brand.seal': '宋',
   'app.loading': 'Preparing this quiet room…',
   'app.loadingDescription': 'Local-first · Offline · No account',
   'error.title': 'Could not start',

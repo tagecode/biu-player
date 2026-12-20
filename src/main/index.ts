@@ -17,6 +17,7 @@ import { initializeLogging } from './services/logger'
 import { OpenRequestController } from './services/open-requests'
 import { parseOpenRequestArgs } from './services/open-request-args'
 import { TrayService } from './services/tray'
+import { resolveStartupLanguage, startupErrorMessage } from './services/startup-messages'
 import { registerIpcHandlers } from './ipc/register'
 import { configureSessionSecurity } from './security/session'
 import { createMainWindow } from './window'
@@ -148,7 +149,8 @@ app.whenReady().then(() => {
   }
   if (pathInitializationError || !appPaths) {
     log.error('Application paths initialization failed', pathInitializationError)
-    dialog.showErrorBox('启动失败', '无法初始化应用数据目录，请检查数据目录是否可写。')
+    const startup = startupErrorMessage('paths', resolveStartupLanguage(app.getLocale()))
+    dialog.showErrorBox(startup.title, startup.message)
     app.quit()
     return
   }
@@ -224,7 +226,11 @@ app.whenReady().then(() => {
     queueOpenRequestFromCommandLine(process.argv, process.cwd())
   } catch (error) {
     log.error('Application bootstrap failed', error)
-    dialog.showErrorBox('启动失败', '应用初始化失败，请检查数据目录是否可写。详细信息已写入日志。')
+    const startup = startupErrorMessage(
+      'bootstrap',
+      configStore?.get().language ?? resolveStartupLanguage(app.getLocale())
+    )
+    dialog.showErrorBox(startup.title, startup.message)
     app.quit()
   }
 })

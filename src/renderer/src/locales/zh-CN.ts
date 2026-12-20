@@ -3,6 +3,8 @@ export const zhCN = {
   'app.subtitle': 'BIU PLAYER',
   'app.tagline': '本地无损 · 宋韵雅音',
   'app.motto': '大音希声',
+  'brand.mark': '音',
+  'brand.seal': '宋',
   'app.loading': '正在整理这一室的清音…',
   'app.loadingDescription': '本地优先 · 离线可用 · 无账号',
   'error.title': '启动未成',
