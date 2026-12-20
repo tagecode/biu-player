@@ -43,6 +43,17 @@ export const DEFAULT_CONFIG: AppConfig = {
   }
 }
 
+export type ConfigIssueReason = 'invalid-type' | 'invalid-value' | 'out-of-range'
+
+export interface ConfigIssue {
+  path: string
+  value: unknown
+  reason: ConfigIssueReason
+  detail: string
+}
+
+export type ConfigIssueReporter = (issue: ConfigIssue) => void
+
 const THEMES: ThemeName[] = ['light', 'dark']
 const LANGUAGES: Language[] = ['zh-CN', 'zh-TW', 'en-US']
 const PLAYBACK_MODES: PlaybackMode[] = ['sequence', 'repeat-all', 'repeat-one', 'shuffle']
@@ -64,32 +75,134 @@ function cloneConfig(config: AppConfig): AppConfig {
   return JSON.parse(JSON.stringify(config)) as AppConfig
 }
 
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
-  return typeof value === 'string' && (allowed as readonly string[]).includes(value)
-    ? (value as T)
-    : fallback
+function objectField(
+  value: unknown,
+  path: string,
+  report?: ConfigIssueReporter
+): Record<string, unknown> {
+  if (isRecord(value)) return value
+  if (value !== undefined) {
+    report?.({
+      path,
+      value,
+      reason: 'invalid-type',
+      detail: 'Expected an object; defaults were used instead.'
+    })
+  }
+  return {}
 }
 
-function numberInRange(value: unknown, fallback: number, min: number, max: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(max, Math.max(min, value))
-    : fallback
+function oneOf<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T,
+  path: string,
+  report?: ConfigIssueReporter
+): T {
+  if (value === undefined) return fallback
+  if (typeof value === 'string' && (allowed as readonly string[]).includes(value)) {
+    return value as T
+  }
+  report?.({
+    path,
+    value,
+    reason: typeof value === 'string' ? 'invalid-value' : 'invalid-type',
+    detail: `Expected one of ${allowed.join(', ')}; using ${JSON.stringify(fallback)}.`
+  })
+  return fallback
 }
 
-function booleanValue(value: unknown, fallback: boolean): boolean {
-  return typeof value === 'boolean' ? value : fallback
+function numberInRange(
+  value: unknown,
+  fallback: number,
+  min: number,
+  max: number,
+  path: string,
+  report?: ConfigIssueReporter
+): number {
+  if (value === undefined) return fallback
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    report?.({
+      path,
+      value,
+      reason: typeof value === 'number' ? 'invalid-value' : 'invalid-type',
+      detail: `Expected a finite number; using ${fallback}.`
+    })
+    return fallback
+  }
+  if (value < min || value > max) {
+    const clamped = Math.min(max, Math.max(min, value))
+    report?.({
+      path,
+      value,
+      reason: 'out-of-range',
+      detail: `Expected ${min}-${max}; clamped to ${clamped}.`
+    })
+    return clamped
+  }
+  return value
 }
 
-function nullableNumber(value: unknown, fallback: number | null): number | null {
-  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+function booleanValue(
+  value: unknown,
+  fallback: boolean,
+  path: string,
+  report?: ConfigIssueReporter
+): boolean {
+  if (value === undefined) return fallback
+  if (typeof value === 'boolean') return value
+  report?.({
+    path,
+    value,
+    reason: 'invalid-type',
+    detail: `Expected a boolean; using ${fallback}.`
+  })
+  return fallback
 }
 
-function stringOrNull(value: unknown): string | null {
-  return typeof value === 'string' && value.trim() ? value : null
+function nullableNumber(
+  value: unknown,
+  fallback: number | null,
+  path: string,
+  report?: ConfigIssueReporter
+): number | null {
+  if (value === undefined || value === null) return fallback
+  if (typeof value === 'number' && Number.isFinite(value)) return value
+  report?.({
+    path,
+    value,
+    reason: typeof value === 'number' ? 'invalid-value' : 'invalid-type',
+    detail: 'Expected a finite number or null.'
+  })
+  return fallback
 }
 
-export function mergeConfig(base: AppConfig, patch: DeepPartial<AppConfig>): AppConfig {
-  if (!isRecord(patch)) return cloneConfig(base)
+function stringOrNull(value: unknown, path: string, report?: ConfigIssueReporter): string | null {
+  if (value === undefined || value === null) return null
+  if (typeof value === 'string') return value.trim() ? value : null
+  report?.({
+    path,
+    value,
+    reason: 'invalid-type',
+    detail: 'Expected a string or null.'
+  })
+  return null
+}
+
+export function mergeConfig(
+  base: AppConfig,
+  patch: DeepPartial<AppConfig>,
+  report?: ConfigIssueReporter
+): AppConfig {
+  if (!isRecord(patch)) {
+    report?.({
+      path: '',
+      value: patch,
+      reason: 'invalid-type',
+      detail: 'Expected a configuration object; the existing configuration was kept.'
+    })
+    return cloneConfig(base)
+  }
 
   const next = cloneConfig(base)
 
@@ -139,49 +252,136 @@ export function mergeConfig(base: AppConfig, patch: DeepPartial<AppConfig>): App
     next.lyrics.syncEnabled = patch.lyrics.syncEnabled
   }
 
-  return normalizeConfig(next)
+  return normalizeConfig(next, report)
 }
 
-export function normalizeConfig(value: unknown): AppConfig {
+export function normalizeConfig(value: unknown, report?: ConfigIssueReporter): AppConfig {
   const source = isRecord(value) ? value : {}
+  if (value !== undefined && !isRecord(value)) {
+    report?.({
+      path: '',
+      value,
+      reason: 'invalid-type',
+      detail: 'Expected a configuration object; defaults were used.'
+    })
+  }
+
   const defaults = DEFAULT_CONFIG
-  const layout = isRecord(source.layout) ? source.layout : {}
-  const playback = isRecord(source.playback) ? source.playback : {}
-  const windowConfig = isRecord(source.window) ? source.window : {}
-  const library = isRecord(source.library) ? source.library : {}
-  const lyrics = isRecord(source.lyrics) ? source.lyrics : {}
+  const layout = objectField(source.layout, 'layout', report)
+  const playback = objectField(source.playback, 'playback', report)
+  const windowConfig = objectField(source.window, 'window', report)
+  const library = objectField(source.library, 'library', report)
+  const lyrics = objectField(source.lyrics, 'lyrics', report)
 
   return {
     schemaVersion: CONFIG_VERSION,
-    theme: oneOf(source.theme, THEMES, defaults.theme),
-    language: oneOf(source.language, LANGUAGES, defaults.language),
+    theme: oneOf(source.theme, THEMES, defaults.theme, 'theme', report),
+    language: oneOf(source.language, LANGUAGES, defaults.language, 'language', report),
     layout: {
-      sidebarWidth: numberInRange(layout.sidebarWidth, defaults.layout.sidebarWidth, 200, 460),
-      lyricsWidth: numberInRange(layout.lyricsWidth, defaults.layout.lyricsWidth, 260, 520),
-      showSidebar: booleanValue(layout.showSidebar, defaults.layout.showSidebar),
-      showLyrics: booleanValue(layout.showLyrics, defaults.layout.showLyrics),
-      libraryView: oneOf(layout.libraryView, LIBRARY_VIEWS, defaults.layout.libraryView)
+      sidebarWidth: numberInRange(
+        layout.sidebarWidth,
+        defaults.layout.sidebarWidth,
+        200,
+        460,
+        'layout.sidebarWidth',
+        report
+      ),
+      lyricsWidth: numberInRange(
+        layout.lyricsWidth,
+        defaults.layout.lyricsWidth,
+        260,
+        520,
+        'layout.lyricsWidth',
+        report
+      ),
+      showSidebar: booleanValue(
+        layout.showSidebar,
+        defaults.layout.showSidebar,
+        'layout.showSidebar',
+        report
+      ),
+      showLyrics: booleanValue(
+        layout.showLyrics,
+        defaults.layout.showLyrics,
+        'layout.showLyrics',
+        report
+      ),
+      libraryView: oneOf(
+        layout.libraryView,
+        LIBRARY_VIEWS,
+        defaults.layout.libraryView,
+        'layout.libraryView',
+        report
+      )
     },
     playback: {
-      volume: numberInRange(playback.volume, defaults.playback.volume, 0, 1),
-      muted: booleanValue(playback.muted, defaults.playback.muted),
-      mode: oneOf(playback.mode, PLAYBACK_MODES, defaults.playback.mode),
-      outputDeviceId: stringOrNull(playback.outputDeviceId)
+      volume: numberInRange(
+        playback.volume,
+        defaults.playback.volume,
+        0,
+        1,
+        'playback.volume',
+        report
+      ),
+      muted: booleanValue(playback.muted, defaults.playback.muted, 'playback.muted', report),
+      mode: oneOf(playback.mode, PLAYBACK_MODES, defaults.playback.mode, 'playback.mode', report),
+      outputDeviceId: stringOrNull(playback.outputDeviceId, 'playback.outputDeviceId', report)
     },
     window: {
-      width: numberInRange(windowConfig.width, defaults.window.width, 640, 3840),
-      height: numberInRange(windowConfig.height, defaults.window.height, 520, 2160),
-      x: nullableNumber(windowConfig.x, defaults.window.x),
-      y: nullableNumber(windowConfig.y, defaults.window.y),
-      alwaysOnTop: booleanValue(windowConfig.alwaysOnTop, defaults.window.alwaysOnTop),
-      opacity: numberInRange(windowConfig.opacity, defaults.window.opacity, 0.35, 1),
-      closeToTray: booleanValue(windowConfig.closeToTray, defaults.window.closeToTray)
+      width: numberInRange(
+        windowConfig.width,
+        defaults.window.width,
+        640,
+        3840,
+        'window.width',
+        report
+      ),
+      height: numberInRange(
+        windowConfig.height,
+        defaults.window.height,
+        520,
+        2160,
+        'window.height',
+        report
+      ),
+      x: nullableNumber(windowConfig.x, defaults.window.x, 'window.x', report),
+      y: nullableNumber(windowConfig.y, defaults.window.y, 'window.y', report),
+      alwaysOnTop: booleanValue(
+        windowConfig.alwaysOnTop,
+        defaults.window.alwaysOnTop,
+        'window.alwaysOnTop',
+        report
+      ),
+      opacity: numberInRange(
+        windowConfig.opacity,
+        defaults.window.opacity,
+        0.35,
+        1,
+        'window.opacity',
+        report
+      ),
+      closeToTray: booleanValue(
+        windowConfig.closeToTray,
+        defaults.window.closeToTray,
+        'window.closeToTray',
+        report
+      )
     },
     library: {
-      excludeHidden: booleanValue(library.excludeHidden, defaults.library.excludeHidden)
+      excludeHidden: booleanValue(
+        library.excludeHidden,
+        defaults.library.excludeHidden,
+        'library.excludeHidden',
+        report
+      )
     },
     lyrics: {
-      syncEnabled: booleanValue(lyrics.syncEnabled, defaults.lyrics.syncEnabled)
+      syncEnabled: booleanValue(
+        lyrics.syncEnabled,
+        defaults.lyrics.syncEnabled,
+        'lyrics.syncEnabled',
+        report
+      )
     }
   }
 }

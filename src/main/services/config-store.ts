@@ -9,7 +9,13 @@ import {
   writeFileSync
 } from 'node:fs'
 import { dirname } from 'node:path'
-import { DEFAULT_CONFIG, mergeConfig, normalizeConfig } from '@shared/config'
+import {
+  DEFAULT_CONFIG,
+  mergeConfig,
+  normalizeConfig,
+  type ConfigIssue,
+  type ConfigIssueReporter
+} from '@shared/config'
 import type { AppConfig, DeepPartial } from '@shared/types'
 
 type ConfigListener = (config: AppConfig) => void
@@ -37,7 +43,10 @@ export class ConfigStore {
   private readonly listeners = new Set<ConfigListener>()
   readonly recoveredFromCorruption: boolean
 
-  constructor(private readonly filePath: string) {
+  constructor(
+    private readonly filePath: string,
+    private readonly onIssue?: ConfigIssueReporter
+  ) {
     mkdirSync(dirname(filePath), { recursive: true })
     const result = this.load()
     this.config = result.config
@@ -48,6 +57,14 @@ export class ConfigStore {
     }
   }
 
+  private reportIssue = (issue: ConfigIssue): void => {
+    try {
+      this.onIssue?.(issue)
+    } catch {
+      // A reporting callback must not prevent configuration recovery.
+    }
+  }
+
   private load(): { config: AppConfig; recovered: boolean; shouldPersist: boolean } {
     if (!existsSync(this.filePath)) {
       return { config: clone(DEFAULT_CONFIG), recovered: false, shouldPersist: true }
@@ -55,7 +72,11 @@ export class ConfigStore {
 
     try {
       const parsed = JSON.parse(readFileSync(this.filePath, 'utf8')) as unknown
-      return { config: normalizeConfig(parsed), recovered: false, shouldPersist: false }
+      return {
+        config: normalizeConfig(parsed, this.reportIssue),
+        recovered: false,
+        shouldPersist: false
+      }
     } catch {
       const corruptBackup = `${this.filePath}.corrupt-${Date.now()}.json`
       try {
@@ -72,7 +93,7 @@ export class ConfigStore {
   }
 
   update(patch: DeepPartial<AppConfig>): AppConfig {
-    this.config = mergeConfig(this.config, patch)
+    this.config = mergeConfig(this.config, patch, this.reportIssue)
     this.persist()
     const snapshot = this.get()
     for (const listener of this.listeners) {

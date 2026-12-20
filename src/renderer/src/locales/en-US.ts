@@ -279,6 +279,15 @@ export const enUS = {
   'settings.platform': 'Platform',
   'settings.dataDirectory': 'Data folder',
   'settings.privacy': 'Local-first · No account · No telemetry',
+  'settings.diagnostics': 'Diagnostics & logs',
+  'settings.diagnosticsHint':
+    'Bundle recent logs, configuration, and crash summaries to help troubleshoot. Music files, the library database, and raw crash dumps are not included.',
+  'settings.diagnosticsExport': 'Export diagnostics',
+  'settings.diagnosticsExporting': 'Exporting…',
+  'settings.diagnosticsRedact': 'Redact paths',
+  'settings.diagnosticsRedactHint': 'Replace your home directory with a placeholder. Recommended.',
+  'settings.diagnosticsExported': 'Exported {files} files: {path}',
+  'settings.diagnosticsError': 'Export failed',
   'settings.note':
     'Changes apply immediately and are saved locally, except items marked “after restart”.',
   'settings.close': 'Close',
@@ -295,6 +304,8 @@ export const enUS = {
     'No new tracks; {duplicates} duplicates and {skipped} paths could not be imported',
   'notice.importFailed': 'Import failed: {message}',
   'notice.playlistAdded': 'Added to “{name}”: {added} new, {duplicates} duplicates',
+  'notice.crashDetected':
+    'The previous session ended unexpectedly. A local crash report was recorded.',
   'queue.addToPlaylist': 'Add to playlist',
   'playlist.noneForMenu': 'No playlists'
 } satisfies Record<TranslationKey, string>

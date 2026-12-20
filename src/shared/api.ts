@@ -17,6 +17,7 @@ import type {
   TrackQuery
 } from './library'
 import type { PlaybackQueue, PlaybackState, QueuePlacement } from './playback'
+import type { CrashNotice, DiagnosticsExportOptions, DiagnosticsExportResult } from './diagnostics'
 import type { EngineDeviceChanged, EngineDeviceList } from './engine'
 import type { LyricsResult } from './lyrics'
 import type {
@@ -35,6 +36,8 @@ export interface BiuApi {
     markRendererReady: () => Promise<void>
     acknowledgeOpenRequest: (id: number) => Promise<void>
     onOpenRequest: (listener: (request: AppOpenRequest) => void) => () => void
+    getCrashNotice: () => Promise<CrashNotice | null>
+    exportDiagnostics: (options?: DiagnosticsExportOptions) => Promise<DiagnosticsExportResult>
   }
   config: {
     get: () => Promise<AppConfig>

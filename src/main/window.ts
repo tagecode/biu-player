@@ -1,5 +1,5 @@
 import { is } from '@electron-toolkit/utils'
-import { BrowserWindow, app, screen, shell } from 'electron'
+import { BrowserWindow, app, screen, shell, type RenderProcessGoneDetails } from 'electron'
 import { join } from 'node:path'
 import icon from '../../resources/icon.png?asset'
 import { APP_DISPLAY_NAME } from './services/app-paths'
@@ -65,6 +65,7 @@ function applyConfiguredWindowState(
 
 export interface CreateMainWindowOptions {
   isQuitting?: () => boolean
+  onRendererProcessGone?: (details: RenderProcessGoneDetails) => void
 }
 
 export function createMainWindow(
@@ -144,6 +145,10 @@ export function createMainWindow(
 
   mainWindow.webContents.on('will-attach-webview', (event) => {
     event.preventDefault()
+  })
+
+  mainWindow.webContents.on('render-process-gone', (_event, details) => {
+    options.onRendererProcessGone?.(details)
   })
 
   if (is.dev && process.env['ELECTRON_RENDERER_URL']) {

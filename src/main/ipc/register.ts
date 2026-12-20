@@ -1,4 +1,4 @@
-import { BrowserWindow, app, dialog, ipcMain, nativeTheme } from 'electron'
+import { BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
 import { IPC } from '@shared/ipc'
 import {
   AUDIO_FILE_FILTER,
@@ -16,7 +16,9 @@ import type {
   PlaylistSortField,
   PlaylistTrackQuery
 } from '@shared/playlist'
-import { APP_DISPLAY_NAME, APP_PRODUCT_NAME, type AppPaths } from '../services/app-paths'
+import type { AppPaths } from '../services/app-paths'
+import { getAppInfo } from '../services/app-info'
+import type { DiagnosticsService } from '../services/diagnostics'
 import type { ConfigStore } from '../services/config-store'
 import type { LibraryService } from '../services/library-service'
 import type { LyricsService } from '../services/lyrics-service'
@@ -33,6 +35,7 @@ interface IpcContext {
   playbackService: PlaybackService
   playlistService: PlaylistService
   openRequests: OpenRequestController
+  diagnosticsService: DiagnosticsService
 }
 
 const GROUP_VIEWS: readonly LibraryGroupView[] = [
@@ -383,22 +386,27 @@ export function registerIpcHandlers({
   lyricsService,
   playbackService,
   playlistService,
-  openRequests
+  openRequests,
+  diagnosticsService
 }: IpcContext): void {
-  ipcMain.handle(IPC.appInfo, () => ({
-    name: APP_PRODUCT_NAME,
-    displayName: APP_DISPLAY_NAME,
-    version: app.getVersion(),
-    electron: process.versions.electron,
-    chrome: process.versions.chrome,
-    node: process.versions.node,
-    platform: process.platform,
-    arch: process.arch,
-    userDataPath: appPaths.dataDir,
-    isPackaged: app.isPackaged,
-    isPortable: appPaths.portable,
-    isE2E: process.env.BIU_E2E === '1'
-  }))
+  ipcMain.handle(IPC.appInfo, () => getAppInfo(appPaths))
+
+  ipcMain.handle(IPC.appGetCrashNotice, () => diagnosticsService.takeCrashNotice())
+
+  ipcMain.handle(IPC.appExportDiagnostics, (_event, options: unknown) => {
+    if (options === undefined) {
+      return diagnosticsService.createBundle()
+    }
+    if (!isRecord(options)) {
+      throw new Error('Invalid diagnostics options')
+    }
+    if (options.redactPaths !== undefined && typeof options.redactPaths !== 'boolean') {
+      throw new Error('Invalid diagnostics redaction option')
+    }
+    return diagnosticsService.createBundle({
+      redactPaths: options.redactPaths as boolean | undefined
+    })
+  })
 
   ipcMain.handle(IPC.appRendererReady, () => {
     openRequests.setRendererReady(true)

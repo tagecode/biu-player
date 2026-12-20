@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { DEFAULT_CONFIG } from '@shared/config'
+import { DEFAULT_CONFIG, type ConfigIssue } from '@shared/config'
 import type { AppConfig } from '@shared/types'
 import { ConfigStore } from '../../src/main/services/config-store'
 
@@ -67,5 +67,45 @@ describe('ConfigStore', () => {
     expect(readdirSync(directory).some((name) => name.startsWith('config.json.corrupt-'))).toBe(
       true
     )
+  })
+
+  it('reports invalid values while applying normalized defaults', () => {
+    const { file } = makeConfigPath()
+    writeFileSync(
+      file,
+      JSON.stringify({
+        theme: 'neon',
+        layout: { sidebarWidth: 1 },
+        playback: { volume: 9 }
+      }),
+      'utf8'
+    )
+    const issues: ConfigIssue[] = []
+    const store = new ConfigStore(file, (issue) => issues.push(issue))
+
+    expect(store.recoveredFromCorruption).toBe(false)
+    expect(store.get().theme).toBe('light')
+    expect(store.get().layout.sidebarWidth).toBe(200)
+    expect(store.get().playback.volume).toBe(1)
+    expect(issues.map((issue) => issue.path)).toEqual(
+      expect.arrayContaining(['theme', 'layout.sidebarWidth', 'playback.volume'])
+    )
+  })
+
+  it('keeps the last valid file intact when a previous write was interrupted', () => {
+    const { directory, file } = makeConfigPath()
+    const saved = {
+      ...DEFAULT_CONFIG,
+      theme: 'dark' as const,
+      playback: { ...DEFAULT_CONFIG.playback, volume: 0.4 }
+    }
+    writeFileSync(file, JSON.stringify(saved), 'utf8')
+    writeFileSync(`${file}.1234.5678.tmp`, '{"theme":"light"', 'utf8')
+
+    const store = new ConfigStore(file)
+
+    expect(store.get().theme).toBe('dark')
+    expect(store.get().playback.volume).toBe(0.4)
+    expect(readdirSync(directory).some((name) => name === 'config.json.1234.5678.tmp')).toBe(true)
   })
 })

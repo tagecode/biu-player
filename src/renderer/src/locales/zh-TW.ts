@@ -273,6 +273,15 @@ export const zhTW = {
   'settings.platform': '平台',
   'settings.dataDirectory': '資料目錄',
   'settings.privacy': '本地優先 · 無帳號 · 無遙測',
+  'settings.diagnostics': '診斷與日誌',
+  'settings.diagnosticsHint':
+    '封裝最近的日誌、設定與崩潰摘要，便於排查問題。不包含音樂檔案、資料庫或原始崩潰轉儲。',
+  'settings.diagnosticsExport': '匯出診斷包',
+  'settings.diagnosticsExporting': '正在匯出…',
+  'settings.diagnosticsRedact': '遮罩路徑',
+  'settings.diagnosticsRedactHint': '將使用者目錄替換為佔位符；建議保持開啟。',
+  'settings.diagnosticsExported': '已匯出 {files} 個檔案：{path}',
+  'settings.diagnosticsError': '匯出失敗',
   'settings.note': '變更會立即生效並寫入本機設定；標註「重啟後生效」的項目除外。',
   'settings.close': '關閉',
   'settings.closeToTray': '關閉視窗時最小化到系統匣',
@@ -285,6 +294,7 @@ export const zhTW = {
   'notice.importNothing': '沒有新增曲目；{duplicates} 首重複，{skipped} 個路徑未能匯入',
   'notice.importFailed': '匯入未完成：{message}',
   'notice.playlistAdded': '已加入「{name}」：新增 {added} 首，重複 {duplicates} 首',
+  'notice.crashDetected': '偵測到上次異常結束，已記錄本機崩潰資訊。',
   'queue.addToPlaylist': '加入播放清單',
   'playlist.noneForMenu': '尚無歌單'
 } satisfies Record<TranslationKey, string>

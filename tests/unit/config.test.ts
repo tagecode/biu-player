@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_CONFIG, mergeConfig, normalizeConfig } from '@shared/config'
+import { DEFAULT_CONFIG, mergeConfig, normalizeConfig, type ConfigIssue } from '@shared/config'
 
 describe('config normalization', () => {
   it('deeply merges a patch without mutating the defaults', () => {
@@ -101,5 +101,41 @@ describe('config normalization', () => {
       library: { excludeHidden: false },
       lyrics: { syncEnabled: false }
     })
+  })
+
+  it('reports invalid and out-of-range values while falling back', () => {
+    const issues: ConfigIssue[] = []
+    const next = normalizeConfig(
+      {
+        theme: 'neon',
+        layout: { sidebarWidth: 10, showSidebar: 'yes' },
+        playback: { volume: 2, mode: 'repeat' },
+        window: { opacity: 0, x: 'abc' },
+        library: { excludeHidden: 1 }
+      },
+      (issue) => issues.push(issue)
+    )
+
+    expect(next.theme).toBe('light')
+    expect(next.layout.sidebarWidth).toBe(200)
+    expect(next.layout.showSidebar).toBe(true)
+    expect(next.playback.volume).toBe(1)
+    expect(next.playback.mode).toBe('sequence')
+    expect(next.window.opacity).toBe(0.35)
+    expect(next.window.x).toBeNull()
+    expect(next.library.excludeHidden).toBe(true)
+
+    expect(issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'theme', reason: 'invalid-value' }),
+        expect.objectContaining({ path: 'layout.sidebarWidth', reason: 'out-of-range' }),
+        expect.objectContaining({ path: 'layout.showSidebar', reason: 'invalid-type' }),
+        expect.objectContaining({ path: 'playback.volume', reason: 'out-of-range' }),
+        expect.objectContaining({ path: 'playback.mode', reason: 'invalid-value' }),
+        expect.objectContaining({ path: 'window.opacity', reason: 'out-of-range' }),
+        expect.objectContaining({ path: 'window.x', reason: 'invalid-type' }),
+        expect.objectContaining({ path: 'library.excludeHidden', reason: 'invalid-type' })
+      ])
+    )
   })
 })

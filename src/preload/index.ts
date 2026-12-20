@@ -20,6 +20,11 @@ import type {
   TrackQuery
 } from '@shared/library'
 import type { PlaybackQueue, PlaybackState, QueuePlacement } from '@shared/playback'
+import type {
+  CrashNotice,
+  DiagnosticsExportOptions,
+  DiagnosticsExportResult
+} from '@shared/diagnostics'
 import type { EngineDeviceChanged, EngineDeviceList } from '@shared/engine'
 import type { LyricsResult } from '@shared/lyrics'
 import type {
@@ -42,7 +47,10 @@ const api: BiuApi = {
       const handler = (_event: IpcRendererEvent, request: AppOpenRequest): void => listener(request)
       ipcRenderer.on(IPC.appOpenRequest, handler)
       return () => ipcRenderer.removeListener(IPC.appOpenRequest, handler)
-    }
+    },
+    getCrashNotice: () => ipcRenderer.invoke(IPC.appGetCrashNotice) as Promise<CrashNotice | null>,
+    exportDiagnostics: (options?: DiagnosticsExportOptions) =>
+      ipcRenderer.invoke(IPC.appExportDiagnostics, options) as Promise<DiagnosticsExportResult>
   },
   config: {
     get: () => ipcRenderer.invoke(IPC.configGet) as Promise<AppConfig>,

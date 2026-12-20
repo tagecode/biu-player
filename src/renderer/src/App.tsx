@@ -110,6 +110,20 @@ function App(): React.JSX.Element {
   }, [initialized])
 
   useEffect(() => {
+    if (!initialized) return
+    let cancelled = false
+    void window.biu.app
+      .getCrashNotice()
+      .then((notice) => {
+        if (!cancelled && notice) setNotice(t('notice.crashDetected'))
+      })
+      .catch((error: unknown) => console.error('Failed to read crash notice', error))
+    return () => {
+      cancelled = true
+    }
+  }, [initialized, setNotice, t])
+
+  useEffect(() => {
     document.documentElement.dataset.theme = config.theme
     document.documentElement.lang = language
     document.title = appInfo?.displayName ? `${t('app.name')} · ${appInfo.version}` : t('app.name')

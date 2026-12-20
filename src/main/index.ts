@@ -1,9 +1,24 @@
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  crashReporter,
+  dialog,
+  nativeTheme,
+  type RenderProcessGoneDetails
+} from 'electron'
 import { optimizer } from '@electron-toolkit/utils'
 import log from 'electron-log/main'
-import { APP_DISPLAY_NAME, initializeAppPaths, type AppPaths } from './services/app-paths'
+import {
+  APP_DISPLAY_NAME,
+  APP_PRODUCT_NAME,
+  initializeAppPaths,
+  type AppPaths
+} from './services/app-paths'
 import { ConfigStore } from './services/config-store'
+import { getAppInfo } from './services/app-info'
+import { writeCrashNotice, detectStartupCrash } from './services/crash-tracker'
+import { DiagnosticsService } from './services/diagnostics'
 import { DatabaseService } from './services/database'
 import { LibraryRepository } from './services/library-repository'
 import { LibraryService } from './services/library-service'
@@ -46,6 +61,33 @@ if (!gotSingleInstanceLock) {
   app.quit()
 }
 
+if (gotSingleInstanceLock && appPaths) {
+  try {
+    crashReporter.start({
+      productName: APP_PRODUCT_NAME,
+      uploadToServer: false,
+      compress: true
+    })
+  } catch (error) {
+    console.error('Failed to start crash reporter', error)
+  }
+}
+
+function handleRendererCrash(details: RenderProcessGoneDetails): void {
+  if (quitting || details.reason === 'clean-exit') return
+  log.error('Renderer process gone', details)
+  if (!appPaths) return
+  try {
+    writeCrashNotice(appPaths, {
+      source: 'renderer',
+      reason: String(details.reason),
+      exitCode: details.exitCode
+    })
+  } catch (error) {
+    log.warn('Failed to write renderer crash notice', error)
+  }
+}
+
 function showMainWindow(): void {
   const existing = BrowserWindow.getAllWindows().find((window) => !window.isDestroyed())
   if (existing) {
@@ -63,7 +105,10 @@ function showMainWindow(): void {
   if (!app.isReady() || !configStore) {
     return
   }
-  const window = createMainWindow(configStore, { isQuitting: () => quitting })
+  const window = createMainWindow(configStore, {
+    isQuitting: () => quitting,
+    onRendererProcessGone: handleRendererCrash
+  })
   openRequests.attach(window)
   if (process.platform === 'darwin') {
     app.focus({ steal: true })
@@ -97,6 +142,22 @@ app.on('open-file', (event, filePath) => {
   showMainWindow()
   if (filePath) {
     openRequests.push([filePath], 'play')
+  }
+})
+
+app.on('child-process-gone', (_event, details) => {
+  if (!gotSingleInstanceLock || quitting || details.reason === 'clean-exit') return
+  log.error('Child process gone', details)
+  if (!appPaths) return
+  try {
+    writeCrashNotice(appPaths, {
+      source: 'child',
+      reason: String(details.reason),
+      processType: String(details.type),
+      exitCode: details.exitCode
+    })
+  } catch (error) {
+    log.warn('Failed to write child process crash notice', error)
   }
 })
 
@@ -160,7 +221,19 @@ app.whenReady().then(() => {
     configureSessionSecurity()
     initializeLogging(appPaths)
 
-    const activeConfigStore = new ConfigStore(appPaths.configFile)
+    const diagnosticsService = new DiagnosticsService({
+      paths: appPaths,
+      getAppInfo: () => getAppInfo(appPaths)
+    })
+    const crashNotice = detectStartupCrash(appPaths)
+    if (crashNotice) {
+      log.warn('Previous session ended unexpectedly', crashNotice)
+    }
+    diagnosticsService.initializeCrashNotice(crashNotice)
+
+    const activeConfigStore = new ConfigStore(appPaths.configFile, (issue) => {
+      log.warn('Invalid config value; fallback applied', issue)
+    })
     configStore = activeConfigStore
     if (activeConfigStore.recoveredFromCorruption) {
       log.warn('Recovered from an unreadable config file; defaults were restored.')
@@ -212,10 +285,14 @@ app.whenReady().then(() => {
       lyricsService: activeLyricsService,
       playbackService: activePlaybackService,
       playlistService: activePlaylistService,
-      openRequests
+      openRequests,
+      diagnosticsService
     })
 
-    const window = createMainWindow(activeConfigStore, { isQuitting: () => quitting })
+    const window = createMainWindow(activeConfigStore, {
+      isQuitting: () => quitting,
+      onRendererProcessGone: handleRendererCrash
+    })
     openRequests.attach(window)
     trayService = new TrayService({
       configStore: activeConfigStore,

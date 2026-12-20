@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   Check,
   Database,
+  Download,
   FileText,
   FolderPlus,
   HardDrive,
@@ -209,7 +210,8 @@ const OPEN_SOURCE_LICENSES: Array<{ name: string; license: string }> = [
   { name: 'better-sqlite3', license: 'MIT' },
   { name: 'music-metadata', license: 'MIT' },
   { name: 'pinyin-pro', license: 'MIT' },
-  { name: 'electron-log', license: 'MIT' }
+  { name: 'electron-log', license: 'MIT' },
+  { name: 'fflate', license: 'MIT' }
 ]
 
 export default function SettingsDialog(): React.JSX.Element {
@@ -244,6 +246,15 @@ export default function SettingsDialog(): React.JSX.Element {
   const [audioError, setAudioError] = useState<string | null>(null)
   const [playbackError, setPlaybackError] = useState<string | null>(null)
   const [libraryBusy, setLibraryBusy] = useState(false)
+  const [diagnosticsBusy, setDiagnosticsBusy] = useState(false)
+  const [diagnosticsError, setDiagnosticsError] = useState<string | null>(null)
+  const [diagnosticsResult, setDiagnosticsResult] = useState<{
+    path: string
+    files: number
+    bytes: number
+    redacted: boolean
+  } | null>(null)
+  const [redactDiagnostics, setRedactDiagnostics] = useState(true)
 
   const patch = (next: DeepPartial<AppConfig>): void => {
     void updateConfig(next).catch((error: unknown) =>
@@ -320,6 +331,22 @@ export default function SettingsDialog(): React.JSX.Element {
     if (!next) return
     setPlaybackError(null)
     void setPlaybackMode(next.value).catch(reportPlaybackError)
+  }
+
+  const handleExportDiagnostics = async (): Promise<void> => {
+    if (diagnosticsBusy) return
+    setDiagnosticsBusy(true)
+    setDiagnosticsError(null)
+    try {
+      const result = await window.biu.app.exportDiagnostics({
+        redactPaths: redactDiagnostics
+      })
+      setDiagnosticsResult(result)
+    } catch (error) {
+      setDiagnosticsError(error instanceof Error ? error.message : String(error))
+    } finally {
+      setDiagnosticsBusy(false)
+    }
   }
 
   const handleResetDefaults = async (): Promise<void> => {
@@ -905,6 +932,66 @@ export default function SettingsDialog(): React.JSX.Element {
                     <p className="mt-2 break-all rounded-[3px] border border-line/80 bg-surface/35 px-3 py-2 font-mono text-[10px] leading-5 text-ink">
                       {appInfo?.userDataPath ?? '—'}
                     </p>
+                  </div>
+
+                  <div className="mt-4 border-t border-line/60 pt-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-[13px] text-ink">{t('settings.diagnostics')}</p>
+                        <p className="mt-1 text-[11px] leading-5 text-muted">
+                          {t('settings.diagnosticsHint')}
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void handleExportDiagnostics()}
+                        disabled={diagnosticsBusy}
+                        data-testid="settings-export-diagnostics"
+                      >
+                        {diagnosticsBusy ? (
+                          <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Download className="h-3.5 w-3.5" />
+                        )}
+                        {diagnosticsBusy
+                          ? t('settings.diagnosticsExporting')
+                          : t('settings.diagnosticsExport')}
+                      </Button>
+                    </div>
+                    <SettingRow
+                      label={t('settings.diagnosticsRedact')}
+                      hint={t('settings.diagnosticsRedactHint')}
+                    >
+                      <div className="flex justify-end">
+                        <Switch
+                          checked={redactDiagnostics}
+                          aria-label={t('settings.diagnosticsRedact')}
+                          data-testid="settings-diagnostics-redact"
+                          onCheckedChange={setRedactDiagnostics}
+                        />
+                      </div>
+                    </SettingRow>
+                    {diagnosticsResult ? (
+                      <p
+                        className="mt-1 break-all rounded-[3px] border border-line/80 bg-surface/35 px-3 py-2 font-mono text-[10px] leading-5 text-ink"
+                        data-testid="settings-diagnostics-path"
+                      >
+                        {t('settings.diagnosticsExported', {
+                          files: diagnosticsResult.files,
+                          path: diagnosticsResult.path
+                        })}
+                      </p>
+                    ) : null}
+                    {diagnosticsError ? (
+                      <p
+                        className="mt-3 rounded-[3px] border border-accent/30 bg-accent/5 px-3 py-2 text-[11px] leading-5 text-accent"
+                        data-testid="settings-diagnostics-error"
+                      >
+                        {t('settings.diagnosticsError')}
+                        <span className="block text-[10px] opacity-80">{diagnosticsError}</span>
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="mt-4 border-t border-line/60 pt-4">

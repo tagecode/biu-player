@@ -16,26 +16,53 @@ export interface AppPaths {
 
 let cachedPaths: AppPaths | null = null
 
-function resolveDataDirectory(): { dataDir: string; portable: boolean } {
-  const override = process.env.BIU_USER_DATA_DIR?.trim()
+export interface AppPathEnvironment {
+  userDataOverride?: string
+  isPackaged: boolean
+  portableExecutableDir?: string
+  executableDir: string
+  appDataDir: string
+  pathExists: (path: string) => boolean
+}
+
+/**
+ * Pure resolution of the app data directory so the precedence rules can be
+ * covered without launching Electron: explicit override, portable package,
+ * then the platform application-data directory.
+ */
+export function resolveAppDataDirectory(environment: AppPathEnvironment): {
+  dataDir: string
+  portable: boolean
+} {
+  const override = environment.userDataOverride?.trim()
   if (override) {
     return { dataDir: resolve(override), portable: false }
   }
 
-  if (app.isPackaged) {
-    const portableExecutableDir = process.env.PORTABLE_EXECUTABLE_DIR?.trim()
-    const executableDir = dirname(process.execPath)
-    const portableFlag = join(executableDir, 'portable.flag')
+  if (environment.isPackaged) {
+    const portableExecutableDir = environment.portableExecutableDir?.trim()
+    const portableFlag = join(environment.executableDir, 'portable.flag')
 
     if (portableExecutableDir) {
       return { dataDir: join(portableExecutableDir, 'data'), portable: true }
     }
-    if (existsSync(portableFlag)) {
-      return { dataDir: join(executableDir, 'data'), portable: true }
+    if (environment.pathExists(portableFlag)) {
+      return { dataDir: join(environment.executableDir, 'data'), portable: true }
     }
   }
 
-  return { dataDir: join(app.getPath('appData'), APP_PRODUCT_NAME), portable: false }
+  return { dataDir: join(environment.appDataDir, APP_PRODUCT_NAME), portable: false }
+}
+
+function resolveDataDirectory(): { dataDir: string; portable: boolean } {
+  return resolveAppDataDirectory({
+    userDataOverride: process.env.BIU_USER_DATA_DIR,
+    isPackaged: app.isPackaged,
+    portableExecutableDir: process.env.PORTABLE_EXECUTABLE_DIR,
+    executableDir: dirname(process.execPath),
+    appDataDir: app.getPath('appData'),
+    pathExists: existsSync
+  })
 }
 
 export function initializeAppPaths(): AppPaths {

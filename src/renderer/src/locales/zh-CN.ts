@@ -270,6 +270,15 @@ export const zhCN = {
   'settings.platform': '平台',
   'settings.dataDirectory': '数据目录',
   'settings.privacy': '本地优先 · 无账号 · 无遥测',
+  'settings.diagnostics': '诊断与日志',
+  'settings.diagnosticsHint':
+    '打包最近的日志、配置与崩溃摘要，便于排查问题。不包含音乐文件、数据库或原始崩溃转储。',
+  'settings.diagnosticsExport': '导出诊断包',
+  'settings.diagnosticsExporting': '正在导出…',
+  'settings.diagnosticsRedact': '脱敏路径',
+  'settings.diagnosticsRedactHint': '将用户目录替换为占位符；建议保持开启。',
+  'settings.diagnosticsExported': '已导出 {files} 个文件：{path}',
+  'settings.diagnosticsError': '导出失败',
   'settings.note': '更改会立即生效并写入本地配置；标注“重启后生效”的项目除外。',
   'settings.close': '关闭',
   'settings.closeToTray': '关闭窗口时最小化到托盘',
@@ -282,6 +291,7 @@ export const zhCN = {
   'notice.importNothing': '没有新增曲目；{duplicates} 首重复，{skipped} 个路径未能导入',
   'notice.importFailed': '导入未完成：{message}',
   'notice.playlistAdded': '已加入「{name}」：新增 {added} 首，重复 {duplicates} 首',
+  'notice.crashDetected': '检测到上次异常退出，已记录本地崩溃信息。',
   'queue.addToPlaylist': '加入播放列表',
   'playlist.noneForMenu': '暂无歌单'
 } as const

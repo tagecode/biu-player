@@ -3,6 +3,8 @@ export const IPC = {
   appRendererReady: 'app:renderer-ready',
   appAcknowledgeOpenRequest: 'app:acknowledge-open-request',
   appOpenRequest: 'app:open-request',
+  appGetCrashNotice: 'app:get-crash-notice',
+  appExportDiagnostics: 'app:export-diagnostics',
   configGet: 'config:get',
   configUpdate: 'config:update',
   configChanged: 'config:changed',

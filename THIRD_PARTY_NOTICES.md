@@ -40,6 +40,13 @@ is not copied into release packages.
 - Upstream: <https://github.com/runk/node-chardet>
 - License text: `licenses/chardet.LICENSE`.
 
+### fflate 0.8.4
+
+- MIT License, copyright (c) 2026 Arjun Barrett.
+- Used to create local diagnostics bundles.
+- Upstream: <https://github.com/101arrowz/fflate>
+- License text: `licenses/fflate.LICENSE`.
+
 BiuPlayer distributes Electron (MIT), Chromium (BSD-3-Clause and other
 licenses), Node.js (MIT), and third-party npm packages. Electron's own license
 files are included by electron-builder with the packaged application. The
