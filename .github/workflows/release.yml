@@ -1,0 +1,210 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows x64
+            os: windows-latest
+            target: win
+            arch: x64
+            artifact: biuplayer-windows-x64
+          - name: macOS x64
+            os: macos-15-intel
+            target: mac
+            arch: x64
+            artifact: biuplayer-macos-x64
+          - name: macOS arm64
+            os: macos-15
+            target: mac
+            arch: arm64
+            artifact: biuplayer-macos-arm64
+          - name: Linux x64
+            os: ubuntu-22.04
+            target: linux
+            arch: x64
+            artifact: biuplayer-linux-x64
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install Node dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install pkg-config on macOS
+        if: runner.os == 'macOS'
+        run: brew install pkg-config
+
+      - name: Install Linux build tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake g++ pkg-config rpm fakeroot libarchive-tools
+
+      - name: Build static FFmpeg and audio engine
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          engine/scripts/build-ffmpeg.sh
+          export PKG_CONFIG_PATH="$PWD/engine/third_party/ffmpeg/out/lib/pkgconfig"
+          cmake -S engine -B engine/build-static -DCMAKE_BUILD_TYPE=Release -DBIU_BUILD_TESTS=OFF
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            cmake --build engine/build-static -j"$(sysctl -n hw.ncpu)"
+          else
+            cmake --build engine/build-static -j"$(nproc)"
+          fi
+
+      - name: Set up MSYS2 for the Windows engine
+        if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: >-
+            make
+            tar
+            xz
+            curl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-python
+
+      - name: Build static FFmpeg and audio engine (Windows)
+        if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: |
+          set -euo pipefail
+          engine/scripts/build-ffmpeg.sh
+          export PKG_CONFIG_PATH="$PWD/engine/third_party/ffmpeg/out/lib/pkgconfig"
+          cmake -S engine -B engine/build-static -G "MSYS Makefiles" -DCMAKE_BUILD_TYPE=Release -DBIU_BUILD_TESTS=OFF
+          cmake --build engine/build-static -j"$(nproc)"
+
+      - name: Build application
+        run: pnpm run build
+
+      - name: Package application
+        shell: bash
+        run: pnpm exec electron-builder --${{ matrix.target }} --${{ matrix.arch }} --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Upload platform artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            dist/BiuPlayer_*_win64_setup.exe
+            dist/BiuPlayer_*_win64_portable.zip
+            dist/BiuPlayer_*_mac_x64.dmg
+            dist/BiuPlayer_*_mac_arm64.dmg
+            dist/BiuPlayer_*_linux_x64.AppImage
+            dist/BiuPlayer_*_linux_x64.deb
+            dist/BiuPlayer_*_linux_x64.rpm
+
+  release:
+    name: Checksums, attestation and draft release
+    needs: build
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: biuplayer-*
+          merge-multiple: true
+
+      - name: Verify tag, version and release notes
+        id: release-meta
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          node -e "const p=require('./package.json'); if (process.env.GITHUB_REF_NAME !== 'v' + p.version) { console.error('Tag ' + process.env.GITHUB_REF_NAME + ' does not match package version ' + p.version); process.exit(1) }"
+          notes="docs/ReleaseNotes-${version}.md"
+          if [ ! -f "$notes" ]; then
+            echo "Missing release notes: $notes" >&2
+            exit 1
+          fi
+          for pattern in \
+            'BiuPlayer_*_win64_setup.exe' \
+            'BiuPlayer_*_win64_portable.zip' \
+            'BiuPlayer_*_mac_x64.dmg' \
+            'BiuPlayer_*_mac_arm64.dmg' \
+            'BiuPlayer_*_linux_x64.AppImage' \
+            'BiuPlayer_*_linux_x64.deb' \
+            'BiuPlayer_*_linux_x64.rpm'; do
+            if ! compgen -G "artifacts/$pattern" > /dev/null; then
+              echo "Missing expected artifact: $pattern" >&2
+              exit 1
+            fi
+          done
+          echo "notes=$notes" >> "$GITHUB_OUTPUT"
+
+      - name: Generate checksums and release manifest
+        run: node scripts/release-checksums.mjs artifacts "$GITHUB_REF_NAME"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            artifacts/**
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh release create "$GITHUB_REF_NAME" artifacts/* \
+            --draft \
+            --verify-tag \
+            --title "BiuPlayer $GITHUB_REF_NAME" \
+            --notes-file "${{ steps.release-meta.outputs.notes }}"
+
+      - name: Release summary
+        run: |
+          {
+            echo '### Draft release ready'
+            echo
+            echo 'Artifacts:'
+            sed 's/^/- /' artifacts/SHA256SUMS
+            echo
+            echo 'Verify with `gh attestation verify <file> --repo tagecode/biu-player`.'
+          } >> "$GITHUB_STEP_SUMMARY"

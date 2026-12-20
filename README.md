@@ -31,6 +31,7 @@
 - [测试计划](docs/TestPlan.md)：自动化分层、场景夹具、CI 与失败产物
 - [安全审计](docs/SecurityAudit.md)：Electron 安全、IPC 校验、依赖/网络/许可证审计
 - [许可与合规](docs/Licenses.md)、[第三方声明](THIRD_PARTY_NOTICES.md)
+- [发布流程](docs/ReleaseProcess.md)、[0.1.0 发布说明](docs/ReleaseNotes-0.1.0.md)、[变更日志](CHANGELOG.md)
 - 架构与设计记录：[原生模块](docs/NativeModules.md)、[产品想法](docs/Idea.md)
 - 阶段计划与历史：[Mvp.md](docs/Mvp.md)、[FeatureList.md](docs/FeatureList.md)、[Prd.md](docs/Prd.md)
 
@@ -51,6 +52,7 @@ pnpm dev              # Electron 开发启动
 ## 常用命令
 
 ```bash
+pnpm run format:check
 pnpm run lint
 pnpm run check:i18n
 pnpm run audit:network
@@ -80,6 +82,8 @@ pnpm run soak
 
 音频引擎位于 `engine/`，构建与协议说明见 [engine/README.md](engine/README.md)。发布构建使用仓库脚本从 FFmpeg 7.1.1 源码构建的最小 LGPL 静态库；开发构建使用系统 FFmpeg。项目自身代码采用 [MIT License](LICENSE)；第三方许可、FFmpeg 源码获取与 LGPL 发布注意事项见 [Licenses.md](docs/Licenses.md) 和 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-## 分发
+## 发布与分发
 
-`0.1.0` 配置的产物：Windows 绿色版 zip + NSIS 安装包、macOS x64/arm64 dmg、Linux AppImage/deb/rpm。当前构建未签名/未公证；macOS 首次打开、Windows SmartScreen、Linux AppImage 的 FUSE 提示见 [UserGuide.md](docs/UserGuide.md) 与 [Troubleshooting.md](docs/Troubleshooting.md)。发布矩阵、校验和、签名/公证和包管理器渠道由后续发布流程维护（见 [Mvp.md](docs/Mvp.md) 的 T3-07/T3-08）。
+`0.1.0` 配置的产物：Windows 绿色版 zip + NSIS 安装包、macOS x64/arm64 dmg、Linux AppImage/deb/rpm。当前构建未签名/未公证；macOS 首次打开、Windows SmartScreen、Linux AppImage 的 FUSE 提示见 [UserGuide.md](docs/UserGuide.md) 与 [Troubleshooting.md](docs/Troubleshooting.md)。
+
+发布由 `v*` 标签驱动 [`.github/workflows/release.yml`](.github/workflows/release.yml)：四个平台作业生成产物，汇总作业生成 `SHA256SUMS`、`release-manifest.json` 与 Artifact Attestation，并创建 **草稿 Release**。发布负责人校验后手动公开。完整步骤、校验命令与撤回策略见 [ReleaseProcess.md](docs/ReleaseProcess.md)，本版本说明见 [ReleaseNotes-0.1.0.md](docs/ReleaseNotes-0.1.0.md)。

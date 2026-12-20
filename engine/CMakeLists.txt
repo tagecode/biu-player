@@ -68,6 +68,10 @@ if(APPLE)
     ${BIU_CORE_AUDIO}
     ${BIU_AUDIO_TOOLBOX}
   )
+elseif(WIN32)
+  # miniaudio's Windows backends (WASAPI/DirectSound/WinMM) call the Win32/COM
+  # audio APIs directly. MinGW does not get the MSVC default-library set.
+  target_link_libraries(biu_engine PUBLIC ole32 winmm dsound avrt)
 elseif(UNIX)
   # miniaudio dlopen()s backends (PulseAudio, ALSA, JACK, ...) and uses pthreads.
   target_link_libraries(biu_engine PUBLIC ${CMAKE_DL_LIBS} m)
@@ -86,6 +90,11 @@ endif()
 set_target_properties(biu-audio-engine PROPERTIES
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}"
 )
+if(MINGW)
+  # The release asset is a standalone executable; avoid shipping libstdc++,
+  # libgcc and libwinpthread DLLs beside it.
+  target_link_options(biu-audio-engine PRIVATE -static -static-libgcc -static-libstdc++)
+endif()
 
 install(TARGETS biu-audio-engine RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 
