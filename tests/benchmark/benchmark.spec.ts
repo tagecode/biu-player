@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { arch, cpus, release, tmpdir, totalmem } from 'node:os'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
@@ -549,5 +549,137 @@ test('collects the final performance baseline', async () => {
     removeUserDataDir(scanDir)
     rmSync(musicDir, { recursive: true, force: true })
     rmSync(scanFilesDir, { recursive: true, force: true })
+  }
+})
+
+test('scans a configurable large library without freezing the UI', async () => {
+  const fileCount = Number.parseInt(process.env.BIU_SCAN_FILES ?? '', 10)
+  test.skip(
+    !Number.isSafeInteger(fileCount) || fileCount <= 0,
+    'Set BIU_SCAN_FILES=<file count> to run the large scan benchmark'
+  )
+
+  test.setTimeout(1_200_000)
+  const packagedExecutable = process.env.BIU_E2E_EXECUTABLE?.trim()
+  const userDataDir = makeUserDataDir()
+  const scanFilesDir = mkdtempSync(join(tmpdir(), 'biu-scan-large-files-'))
+  const templateDir = mkdtempSync(join(tmpdir(), 'biu-scan-large-template-'))
+  let currentApp: RunningApp['app'] | null = null
+
+  try {
+    const templatePath = join(templateDir, 'scan-template.wav')
+    writeSineWav(templatePath, 0.02, 8000, 1)
+    for (let index = 1; index <= fileCount; index += 1) {
+      linkSync(templatePath, join(scanFilesDir, `scan-${String(index).padStart(6, '0')}.wav`))
+    }
+
+    const runtime = await launchApp(userDataDir)
+    currentApp = runtime.app
+    const { page } = runtime
+    await page.evaluate(async (directory) => {
+      await window.biu.library.addDirectories([directory])
+    }, scanFilesDir)
+
+    const scan = await page.evaluate(async (count) => {
+      const probe = { frames: 0, maxGapMs: 0, last: window.performance.now(), running: true }
+      const tick = (): void => {
+        if (!probe.running) return
+        const now = window.performance.now()
+        probe.maxGapMs = Math.max(probe.maxGapMs, now - probe.last)
+        probe.last = now
+        probe.frames += 1
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+
+      const startedAt = window.performance.now()
+      await window.biu.library.startScan()
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      await window.biu.library.pauseScan()
+
+      let paused = false
+      const pauseDeadline = Date.now() + 10_000
+      while (Date.now() < pauseDeadline) {
+        const progress = await window.biu.library.getProgress()
+        if (progress.phase === 'paused') {
+          paused = true
+          break
+        }
+        if (
+          progress.phase === 'completed' ||
+          progress.phase === 'error' ||
+          progress.phase === 'cancelled'
+        ) {
+          break
+        }
+        await new Promise((resolve) => setTimeout(resolve, 50))
+      }
+      if (!paused) throw new Error('The large scan did not pause before completion')
+
+      const pauseStartedAt = window.performance.now()
+      await new Promise((resolve) => setTimeout(resolve, 300))
+      await window.biu.library.resumeScan()
+      const pauseHoldMs = window.performance.now() - pauseStartedAt
+
+      const deadline = Date.now() + Math.max(120_000, count * 3)
+      while (Date.now() < deadline) {
+        const progress = await window.biu.library.getProgress()
+        if (
+          progress.phase === 'completed' ||
+          progress.phase === 'error' ||
+          progress.phase === 'cancelled'
+        ) {
+          probe.running = false
+          return {
+            progress,
+            frames: probe.frames,
+            maxGapMs: probe.maxGapMs,
+            paused,
+            pauseHoldMs,
+            elapsedMs: window.performance.now() - startedAt
+          }
+        }
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+      probe.running = false
+      throw new Error('Timed out waiting for the large scan')
+    }, fileCount)
+
+    const electron = await readElectronMetrics(runtime.app)
+    const result = {
+      generatedAt: new Date().toISOString(),
+      platform: process.platform,
+      arch: arch(),
+      environment: {
+        build: packagedExecutable ? 'electron-builder packaged app via Playwright' : 'dev',
+        audioBackend: 'null'
+      },
+      fileCount,
+      scan,
+      electron
+    }
+
+    mkdirSync('docs/benchmarks', { recursive: true })
+    const outputPath = join(
+      'docs',
+      'benchmarks',
+      `scan-${fileCount}-${process.platform}-${process.arch}${packagedExecutable ? '-packaged' : ''}.json`
+    )
+    writeFileSync(outputPath, `${JSON.stringify(result, null, 2)}\n`)
+    console.info(`[benchmark] wrote ${outputPath}`)
+    console.info(JSON.stringify(result, null, 2))
+
+    expect(scan.progress.phase).toBe('completed')
+    expect(scan.paused).toBe(true)
+    expect(scan.progress.filesScanned).toBe(fileCount)
+    expect(scan.progress.tracksFound).toBe(fileCount)
+    expect(scan.progress.errors).toBe(0)
+    expect(scan.maxGapMs).toBeLessThan(500)
+    expect(scan.elapsedMs).toBeLessThan(600_000)
+  } finally {
+    await currentApp?.close().catch(() => undefined)
+    removeUserDataDir(userDataDir)
+    rmSync(scanFilesDir, { recursive: true, force: true })
+    rmSync(templateDir, { recursive: true, force: true })
   }
 })

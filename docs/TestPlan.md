@@ -10,7 +10,7 @@
 | 主进程/共享逻辑单元 | Vitest                | `pnpm test:unit`     | 配置归一化、路径边界、目录解析、SQLite 迁移/隔离、曲库/播放列表/队列仓储、播放状态机、引擎客户端、LRC 解析、编码识别、IPC 校验、网络守卫、许可证/网络审计 |
 | 覆盖率门槛          | Vitest + V8 coverage  | `pnpm test:coverage` | 核心逻辑整体阈值 60；关键模块行覆盖 80（`vitest.config.mts`）                                                                                             |
 | 桌面 E2E            | Playwright + Electron | `pnpm test:e2e`      | 真实 Electron 窗口、IPC、SQLite、引擎子进程、无头音频（null 后端）、虚拟滚动与本地文件                                                                    |
-| 性能基准            | Playwright + Electron | `pnpm run benchmark` | 打包产物启动、空闲/播放内存、搜索、十万曲库滚动、播放 CPU、一万文件扫描；原始 JSON 写入 `docs/benchmarks/`                                                |
+| 性能基准            | Playwright + Electron | `pnpm run benchmark` | 打包产物启动、空闲/播放内存、搜索、十万曲库滚动、播放 CPU、一万文件扫描；可选十万文件扫描（`BIU_SCAN_FILES`）；原始 JSON 写入 `docs/benchmarks/`          |
 | 长稳测试            | Playwright + Electron | `pnpm run soak`      | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.jsonl`（采样）与结束后 `.json`（汇总）            |
 
 最近一次本地基线（macOS，2026-12-21）：
@@ -20,6 +20,7 @@
 - E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
 - Windows 安装器验证：GitHub Actions `windows-installer` 对 NSIS 安装/升级/卸载、文件关联、开机启动、portable zip 与 `--hidden` 启动执行 178 项检查，当前通过。
 - 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳与三平台复测见 T3-04/T3-07 记录。
+- 十万文件扫描（F-LIB-02）：开发构建下 100,000 文件全部入库、耗时 33.19s、errors=0，暂停 302ms，最大 rAF 间隔 87.9ms；原始数据见 [scan-100000-darwin-x64.json](benchmarks/scan-100000-darwin-x64.json)、说明见 [Performance.md](Performance.md)。
 
 > 数字随测试补充会变化；以 CI 和本地命令输出为准。
 
@@ -36,26 +37,26 @@ E2E 启动方式见 [helpers.ts](../tests/e2e/helpers.ts)：
 
 ## 3. 核心 E2E 场景矩阵
 
-| 场景                                                                  | 主要文件                                                           | 固定夹具/断言                                                                                                                   |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| 核心路径：导入目录、扫描、损坏文件跳过、播放/暂停/seek/切歌、主题切换 | `core-smoke.spec.ts`                                               | 两个 3s WAV + 无效 M4A；验证 `tracksFound=2, errors=1`、曲目顺序、播放/暂停/seek 状态、`player-next` 切歌、`data-theme=dark`    |
-| 目录导入、扫描、播放/暂停                                             | `library-playback.spec.ts`                                         | 1.5s WAV；验证空库提示、扫描结果、播放状态与播放/暂停按钮 aria-label                                                            |
-| 增量扫描与缺失标记                                                    | `library-scan.spec.ts`                                             | 修改文件大小、新增文件、删除文件；验证增量计数、`missing` 标记                                                                  |
-| 扫描暂停/恢复/取消                                                    | `library-scan-controls.spec.ts`                                    | 大量 WAV；验证 phase、active、进度与最终数量一致                                                                                |
-| 十万曲库虚拟滚动                                                      | `library-virtualization.spec.ts`                                   | `seedLibrary(100000)`；验证只渲染可见行、跳到底部、搜索与排序                                                                   |
-| 歌词读取、逐行 seek、滚动、无歌词状态                                 | `lyrics.spec.ts`                                                   | LRC 文本、WAV；验证编码、行高亮、点击 seek、视口内滚动、错误态                                                                  |
-| 队列/模式/持久化                                                      | `queue.spec.ts`、`playback-modes.spec.ts`                          | 多首 WAV + 下一首/插播操作；验证顺序、循环、单曲循环、随机、重启恢复                                                            |
-| 播放失败自动跳过与恢复                                                | `playback-resilience.spec.ts`                                      | 扫描后再写坏文件；验证错误事件、自动跳到可播放曲目、引擎恢复                                                                    |
-| 播放列表管理/排序/上下文加入                                          | `playlists.spec.ts`、`playlist-context.spec.ts`                    | 多首 WAV；验证创建/重命名/删除/持久化、排序后的播放顺序、拖拽排序、删除与撤销、右键加入                                         |
-| 主题、语言、布局与重启保持                                            | `app.spec.ts`、`i18n.spec.ts`                                      | 固定 UI 操作；验证 DOM 属性、重启后的状态与界面文本                                                                             |
-| 设置中心、重置、设备与诊断                                            | `settings.spec.ts`、`audio-devices.spec.ts`、`diagnostics.spec.ts` | 设置导航、主题/重置/默认值、空输出设备切换、诊断包导出与崩溃提示                                                                |
-| 单实例/外部文件打开                                                   | `open-files.spec.ts`                                               | 启动第二个 Electron 进程并转发 `--play` / `--enqueue`                                                                           |
-| 托盘、关闭到托盘                                                      | `tray.spec.ts`                                                     | 通过 UI 切换 close-to-tray；验证窗口关闭后进程仍存活                                                                            |
-| 网络离线与安全                                                        | `network-security.spec.ts`                                         | 渲染层 fetch 外网被拒绝；权限拒绝、CSP 拦截 inline script、危险 popup/导航被阻断                                                |
-| 性能预算                                                              | `performance.spec.ts`                                              | 100,000 曲库 + 播放中滚动采样；记录引擎/Electron CPU、内存、帧间隔与 long task（阈值见测试与 [Performance.md](Performance.md)） |
-| 性能与长稳基准（独立配置）                                            | `tests/benchmark/benchmark.spec.ts`、`soak.spec.ts`                | 打包产物启动/内存/CPU/搜索/滚动/扫描采样；8 小时循环播放与内存增长检查；原始数据与复现命令见 [Performance.md](Performance.md)   |
-| 文件拖放、拖放高亮与落下播放                                          | `file-drop.spec.ts`                                                | 通过 CDP 发送真实文件路径；验证拖入高亮出现/消失，drop 后进入播放                                                               |
-| 1 万条播放列表虚拟化、搜索与手动拖拽                                  | `playlist-scale.spec.ts`                                           | `seedPlaylist(10000)`；验证只渲染可见行、滚动到底、搜索命中与手动排序拖拽                                                       |
+| 场景                                                                  | 主要文件                                                           | 固定夹具/断言                                                                                                                                                      |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 核心路径：导入目录、扫描、损坏文件跳过、播放/暂停/seek/切歌、主题切换 | `core-smoke.spec.ts`                                               | 两个 3s WAV + 无效 M4A；验证 `tracksFound=2, errors=1`、曲目顺序、播放/暂停/seek 状态、`player-next` 切歌、`data-theme=dark`                                       |
+| 目录导入、扫描、播放/暂停                                             | `library-playback.spec.ts`                                         | 1.5s WAV；验证空库提示、扫描结果、播放状态与播放/暂停按钮 aria-label                                                                                               |
+| 增量扫描与缺失标记                                                    | `library-scan.spec.ts`                                             | 修改文件大小、新增文件、删除文件；验证增量计数、`missing` 标记                                                                                                     |
+| 扫描暂停/恢复/取消                                                    | `library-scan-controls.spec.ts`                                    | 大量 WAV；验证 phase、active、进度与最终数量一致                                                                                                                   |
+| 十万曲库虚拟滚动                                                      | `library-virtualization.spec.ts`                                   | `seedLibrary(100000)`；验证只渲染可见行、跳到底部、搜索与排序                                                                                                      |
+| 歌词读取、逐行 seek、滚动、无歌词状态                                 | `lyrics.spec.ts`                                                   | LRC 文本、WAV；验证编码、行高亮、点击 seek、视口内滚动、错误态                                                                                                     |
+| 队列/模式/持久化                                                      | `queue.spec.ts`、`playback-modes.spec.ts`                          | 多首 WAV + 下一首/插播操作；验证顺序、循环、单曲循环、随机、重启恢复                                                                                               |
+| 播放失败自动跳过与恢复                                                | `playback-resilience.spec.ts`                                      | 扫描后再写坏文件；验证错误事件、自动跳到可播放曲目、引擎恢复                                                                                                       |
+| 播放列表管理/排序/上下文加入                                          | `playlists.spec.ts`、`playlist-context.spec.ts`                    | 多首 WAV；验证创建/重命名/删除/持久化、排序后的播放顺序、拖拽排序、删除与撤销、右键加入                                                                            |
+| 主题、语言、布局与重启保持                                            | `app.spec.ts`、`i18n.spec.ts`                                      | 固定 UI 操作；验证 DOM 属性、重启后的状态与界面文本                                                                                                                |
+| 设置中心、重置、设备与诊断                                            | `settings.spec.ts`、`audio-devices.spec.ts`、`diagnostics.spec.ts` | 设置导航、主题/重置/默认值、空输出设备切换、诊断包导出与崩溃提示                                                                                                   |
+| 单实例/外部文件打开                                                   | `open-files.spec.ts`                                               | 启动第二个 Electron 进程并转发 `--play` / `--enqueue`                                                                                                              |
+| 托盘、关闭到托盘                                                      | `tray.spec.ts`                                                     | 通过 UI 切换 close-to-tray；验证窗口关闭后进程仍存活                                                                                                               |
+| 网络离线与安全                                                        | `network-security.spec.ts`                                         | 渲染层 fetch 外网被拒绝；权限拒绝、CSP 拦截 inline script、危险 popup/导航被阻断                                                                                   |
+| 性能预算                                                              | `performance.spec.ts`                                              | 100,000 曲库 + 播放中滚动采样；记录引擎/Electron CPU、内存、帧间隔与 long task（阈值见测试与 [Performance.md](Performance.md)）                                    |
+| 性能与长稳基准（独立配置）                                            | `tests/benchmark/benchmark.spec.ts`、`soak.spec.ts`                | 打包产物启动/内存/CPU/搜索/滚动/扫描采样；`BIU_SCAN_FILES` 可选 10 万文件扫描；8 小时循环播放与内存增长检查；原始数据与复现命令见 [Performance.md](Performance.md) |
+| 文件拖放、拖放高亮与落下播放                                          | `file-drop.spec.ts`                                                | 通过 CDP 发送真实文件路径；验证拖入高亮出现/消失，drop 后进入播放                                                                                                  |
+| 1 万条播放列表虚拟化、搜索与手动拖拽                                  | `playlist-scale.spec.ts`                                           | `seedPlaylist(10000)`；验证只渲染可见行、滚动到底、搜索命中与手动排序拖拽                                                                                          |
 
 ### 失败产物与 trace
 
