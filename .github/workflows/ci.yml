@@ -37,6 +37,16 @@ jobs:
           cmake --build engine/build -j
           ctest --test-dir engine/build --output-on-failure
 
+      - name: Build static engine for packaging
+        run: |
+          engine/scripts/build-ffmpeg.sh
+          export PKG_CONFIG_PATH="$PWD/engine/third_party/ffmpeg/out/lib/pkgconfig"
+          cmake -S engine -B engine/build-static -DCMAKE_BUILD_TYPE=Release
+          cmake --build engine/build-static -j
+
+      - name: Format check
+        run: pnpm run format:check
+
       - name: Lint
         run: pnpm run lint
 
@@ -68,6 +78,9 @@ jobs:
 
       - name: Build
         run: pnpm run build
+
+      - name: Package Linux directory
+        run: pnpm exec electron-builder --dir --linux
 
       - name: Electron E2E
         run: xvfb-run -a pnpm exec playwright test
