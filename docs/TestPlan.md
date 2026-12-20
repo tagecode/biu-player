@@ -10,12 +10,15 @@
 | 主进程/共享逻辑单元 | Vitest                | `pnpm test:unit`     | 配置归一化、路径边界、目录解析、SQLite 迁移/隔离、曲库/播放列表/队列仓储、播放状态机、引擎客户端、LRC 解析、编码识别、IPC 校验、网络守卫、许可证/网络审计 |
 | 覆盖率门槛          | Vitest + V8 coverage  | `pnpm test:coverage` | 核心逻辑整体阈值 60；关键模块行覆盖 80（`vitest.config.mts`）                                                                                             |
 | 桌面 E2E            | Playwright + Electron | `pnpm test:e2e`      | 真实 Electron 窗口、IPC、SQLite、引擎子进程、无头音频（null 后端）、虚拟滚动与本地文件                                                                    |
+| 性能基准            | Playwright + Electron | `pnpm run benchmark` | 打包产物启动、空闲/播放内存、搜索、十万曲库滚动、播放 CPU、一万文件扫描；原始 JSON 写入 `docs/benchmarks/`                                                |
+| 长稳测试            | Playwright + Electron | `pnpm run soak`      | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.json`                                             |
 
 最近一次本地基线（macOS，2026-12-21）：
 
 - Vitest：24 个文件、129 项通过；核心逻辑整体 85.63% statements / 87.03% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
 - E2E：30 项通过，含核心路径与新增安全回归。
+- 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳与三平台复测见 T3-04/T3-07 记录。
 
 > 数字随测试补充会变化；以 CI 和本地命令输出为准。
 
@@ -49,6 +52,7 @@ E2E 启动方式见 [helpers.ts](../tests/e2e/helpers.ts)：
 | 托盘、关闭到托盘                                                      | `tray.spec.ts`                                                     | 通过 UI 切换 close-to-tray；验证窗口关闭后进程仍存活                                                                            |
 | 网络离线与安全                                                        | `network-security.spec.ts`                                         | 渲染层 fetch 外网被拒绝；权限拒绝、CSP 拦截 inline script、危险 popup/导航被阻断                                                |
 | 性能预算                                                              | `performance.spec.ts`                                              | 100,000 曲库 + 播放中滚动采样；记录引擎/Electron CPU、内存、帧间隔与 long task（阈值见测试与 [Performance.md](Performance.md)） |
+| 性能与长稳基准（独立配置）                                            | `tests/benchmark/benchmark.spec.ts`、`soak.spec.ts`                | 打包产物启动/内存/CPU/搜索/滚动/扫描采样；8 小时循环播放与内存增长检查；原始数据与复现命令见 [Performance.md](Performance.md)   |
 
 ### 失败产物与 trace
 
@@ -71,13 +75,47 @@ pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
 `.github/workflows/ci.yml` 的 `quality` job 在 Linux 上：
 
 1. 安装依赖与 Xvfb/Playwright Chromium 运行库。
-2. 构建 C++ 引擎并执行 `ctest`。
-3. 运行 ESLint、i18n 源扫描、网络审计、依赖审计、许可证审计、TypeScript 类型检查。
-4. 运行 `pnpm test:coverage`，始终上传 `coverage-report`。
-5. 运行 `pnpm build` 和 `xvfb-run -a pnpm exec playwright test`。
-6. E2E 失败时上传 `test-results/`。
+2. 使用系统 FFmpeg 构建 C++ 引擎并执行 `ctest`。
+3. 运行 `engine/scripts/build-ffmpeg.sh` 构建最小静态 FFmpeg，再构建 `engine/build-static`，供打包使用。
+4. 运行 Prettier 检查、ESLint、i18n 源扫描、网络审计、依赖审计、许可证审计、TypeScript 类型检查。
+5. 运行 `pnpm test:coverage`，始终上传 `coverage-report`。
+6. 运行 `pnpm build`、`electron-builder --dir --linux` 和 `xvfb-run -a pnpm exec playwright test`。
+7. 构建失败或 E2E 失败时，Playwright 的 `test-results/` 作为 artifact 上传。
 
-Windows/macOS 的构建与手工验收在 T3-07、T3-09 覆盖；本测试计划只保证 Linux CI 与当前 macOS 开发环境。
+性能基准/长稳测试不加入 PR 质量门，以免耗时与硬件波动阻塞合并；由 T3-04 归档、发布前按 [Performance.md](Performance.md) 复测。Windows/macOS 的构建与手工验收在 T3-07、T3-09 覆盖；本测试计划主要覆盖 Linux CI 与当前 macOS 开发环境。
+
+### 分支保护
+
+`main`/`master` 分支要求在 GitHub 仓库设置中启用分支保护，并只允许通过 Pull Request 合并：
+
+- 必需状态检查：`CI / quality`（对应 `.github/workflows/ci.yml` 的 `quality` job）。
+- 合并前所有必需检查必须为绿色，所有 review conversation 必须解决。
+- 禁止直接 push 到受保护分支；管理员合并同样受检查约束。
+- 仓库文件只能声明工作流，无法自动写入 GitHub 的分支保护设置；管理员需在 **Settings → Branches → Branch protection rules** 中完成配置并保留截图。
+
+本地等价检查可通过以下命令串行执行（不替代实际 PR/CI 运行）：
+
+```bash
+pnpm run format:check
+pnpm run lint
+pnpm run check:i18n
+pnpm run audit:network
+pnpm run audit:licenses
+pnpm run audit:deps
+pnpm run typecheck
+pnpm test:coverage
+pnpm run build
+pnpm run test:engine
+pnpm exec electron-builder --dir --linux
+pnpm exec playwright test
+```
+
+## 维护计划
+
+- 每次依赖升级后运行 `pnpm run audit:deps`、`pnpm run audit:licenses` 与 `pnpm run audit:network`，并把新增/变更声明同步到 [Licenses.md](Licenses.md) 与 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)。
+- 新增或变更组件/核心模块时同步补充单元测试；覆盖门槛见 `vitest.config.mts`，关键模块行覆盖率不得低于 80%，整体不得低于 60%。
+- 每季度复跑 `benchmark` 与短时 soak；发布前按 [Performance.md](Performance.md) 复测并归档原始数据。
+- 分支保护与 CI 必需检查属于 GitHub 仓库设置，仓库管理员在调整工作流名称时需同步更新。
 
 ## 5. 复现命令
 
@@ -102,4 +140,4 @@ pnpm exec playwright test tests/e2e/core-smoke.spec.ts --repeat-each 3
 
 - 真实声卡的 CoreAudio / WASAPI / ALSA 输出、独占模式、位完美与 DoP 属于 T1-04/T3-04 的硬件验收，不在 null 后端 E2E 中。
 - Windows/Linux 的真实安装包、系统托盘和桌面集成在 T3-07/T3-09 手工验证。
-- 8 小时稳定性与三平台性能基准由 T3-04 执行并归档原始数据。
+- 8 小时稳定性测试由 `tests/benchmark/soak.spec.ts` 启动（默认 28,800 秒），三平台性能基准在 T3-04/T3-07 归档原始数据；当前本地只完成了 macOS x64 的打包产物采样与短时长稳冒烟，未测平台/真实声卡输出在 [Performance.md](Performance.md) 中明确标注。

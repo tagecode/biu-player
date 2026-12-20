@@ -24,9 +24,9 @@ miniaudio is written in C with no dependencies except the standard library and s
 compilers without the need to install any additional development packages. All major desktop and mobile platforms
 are supported.
 
-
 Features
 ========
+
 - Simple build system with no external dependencies.
 - Simple and flexible API.
 - Low-level API for direct access to raw audio data.
@@ -43,7 +43,6 @@ Features
 
 Refer to the [Programming Manual](https://miniaud.io/docs/manual/) for a more complete description of
 available features in miniaudio.
-
 
 Examples
 ========
@@ -144,9 +143,9 @@ int main(int argc, char** argv)
 
 More examples can be found in the [examples](examples) folder or online here: https://miniaud.io/docs/examples/
 
-
 Building
 ========
+
 Just compile miniaudio.c like any other source file and include miniaudio.h like a normal header. There's no need
 to install any dependencies. On Windows and macOS there's no need to link to anything. On Linux and BSD just link
 to `-lpthread` and `-lm`. On iOS you need to compile as Objective-C. Link to `-ldl` if you get errors about
@@ -160,18 +159,18 @@ to integrate miniaudio is by adding it directly to your source tree.
 
 You can also use CMake if that's your preference.
 
-
 Documentation
 =============
+
 Online documentation can be found here: https://miniaud.io/docs/
 
 Documentation can also be found at the top of [miniaudio.h](https://raw.githubusercontent.com/mackron/miniaudio/master/miniaudio.h)
 which is always the most up-to-date and authoritative source of information on how to use miniaudio. All other
 documentation is generated from this in-code documentation.
 
-
 Supported Platforms
 ===================
+
 - Windows
 - macOS, iOS
 - Linux
@@ -186,6 +185,7 @@ modify the miniaudio source code. See the [custom_backend](examples/custom_backe
 
 Backends
 --------
+
 - WASAPI
 - DirectSound
 - WinMM
@@ -202,12 +202,12 @@ Backends
 - Null (Silence)
 - Custom
 
-
 Security
 ========
-See the miniaudio [security policy](.github/SECURITY.md).
 
+See the miniaudio [security policy](.github/SECURITY.md).
 
 License
 =======
+
 Your choice of either public domain or [MIT No Attribution](https://github.com/aws/mit-0).

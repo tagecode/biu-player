@@ -1,140 +1,136 @@
 # 性能基准报告
 
-> T3-04 最终基准，2026-12-21。当前平台覆盖：macOS x86_64 本地；Windows、Linux、macOS arm64 及真实音频后端待发布流水线复测。  
+> 本文件是 `0.1.0` 的 T3-04 最终基准记录，同时保留 T2-16 的阶段性采样。  
 > 自动化入口：[tests/benchmark/benchmark.spec.ts](../tests/benchmark/benchmark.spec.ts)、[tests/benchmark/soak.spec.ts](../tests/benchmark/soak.spec.ts)。  
-> 原始数据：[benchmark-darwin-x64-packaged.json](benchmarks/benchmark-darwin-x64-packaged.json)、[package-size-darwin-x64.json](benchmarks/package-size-darwin-x64.json)。
+> 原始数据：[benchmark-darwin-x64-packaged.json](benchmarks/benchmark-darwin-x64-packaged.json)、[package-size-darwin-x64.json](benchmarks/package-size-darwin-x64.json)、[soak-darwin-x64.json](benchmarks/soak-darwin-x64.json) 与 [soak-darwin-x64.jsonl](benchmarks/soak-darwin-x64.jsonl)。
 
-## 1. 环境与口径
+## 1. 结论
 
-| 项       | 值                                                                                       |
-| -------- | ---------------------------------------------------------------------------------------- |
-| 日期     | 2026-12-21                                                                               |
-| 系统     | macOS 26.5.1（Darwin 25.5.0），x86_64                                                    |
-| 机器     | Intel Core i7-9750H，12 逻辑核，16GB 内存                                                |
-| 应用     | BiuPlayer 0.1.0，Electron 44.13.3，`electron-builder --mac dmg --x64` 打包产物（未签名） |
-| 构建     | electron-builder 26.18.0；`electronLanguages` 仅保留 `en-US / zh-CN / zh-TW`             |
-| 音频后端 | `BIU_AUDIO_NULL=1`（null 输出，非真实声卡）                                              |
-| 测量对象 | 打包后的 `dist/mac/BiuPlayer.app`；由 Playwright Electron 启动                           |
+当前 macOS x64 打包产物的基线满足 0.1.0 的启动、内存、CPU、搜索、十万曲库滚动、扫描和包体目标；测量使用 **null 音频后端**，不代表真实 CoreAudio/WASAPI/ALSA 硬件路径。8 小时长稳测试仍在运行，Windows/Linux 与真实声卡/三种音频后端没有在本机测量；正式发布前需要按第 6 节补齐。`pnpm run benchmark` 会把本次原始数据写入 `docs/benchmarks/`，并保留开发构建与打包构建两份结果。
 
-- 启动：从 Playwright 发出启动到出现 `app-shell` 为启动耗时；10 万曲库另计时到首行 track 出现。当前报告是单次冷/热启动样本，NFR-01 要求的 10 次中位数尚未执行。
-- 内存：macOS `footprint` 的 `phys_footprint` 求和（含主进程、GPU、Tab、Utility、audio-engine 子进程）；括号中的 working set 为 Electron `getAppMetrics()` 的工作集合计。空闲样本先等待 60 秒稳定。内存目标按 footprint 判定。
-- CPU：`ps` 采集 `biu-audio-engine` 子进程 CPU；Electron 合计 CPU 来自 `app.getAppMetrics()`。null 后端下主要为解码与 UI 开销。
-- 搜索：每个查询预热一次后采样 5 次，表中为中位数（从 Electron 主进程返回的端到端 IPC 时间）。
-- 滚动：10 万曲库虚拟列表，先跳到第 50,000 行并等待该行出现，30 帧预热后采样 180 帧，每帧 `scrollTop += 120`；`longtask` 由 `PerformanceObserver` 统计。
-- 扫描：10,000 个 0.02 秒/8kHz/单声道 WAV，记录 `addDirectories` 与扫描完成耗时。
-- 打包体积：`stat` 读取 DMG 字节数；Electron locale 已裁剪到 3 种语言，lproj 从 275 个降至 12 个。
+## 2. 环境
 
-## 2. 测量结果
+| 项目            | 值                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------ |
+| 日期            | 2026-12-21（UTC+08:00）                                                                                      |
+| 平台            | macOS 26.5.1 / Darwin 25.5.0，x86_64                                                                         |
+| 机器            | Intel Core i7-9750H，12 逻辑核，16GB 内存                                                                    |
+| 应用版本        | 0.1.0                                                                                                        |
+| Electron / Node | Electron 44.13.3 / Node 24.21.0                                                                              |
+| 打包            | electron-builder 26.18.0；macOS `dmg`，未签名/未公证                                                         |
+| 测量对象        | `dist/mac/BiuPlayer.app/Contents/MacOS/BiuPlayer`（由 `BIU_E2E_EXECUTABLE` 指定）                            |
+| 音频后端        | `BIU_AUDIO_NULL=1`（null 输出，无物理声卡输出）                                                              |
+| 曲库夹具        | 100,000 条种子曲目 + 1 个 120 秒 44.1kHz/16-bit/立体声 WAV；扫描场景另生成 10,000 个 0.02 秒 8kHz 单声道 WAV |
 
-### 2.1 启动
+测量口径：
 
-| 项                      | 结果  | 目标 |
-| ----------------------- | ----- | ---- |
-| 空库冷启动              | 1.17s | < 3s |
-| 空库热启动              | 1.18s | < 3s |
-| 10 万曲库到窗口可操作   | 1.37s | < 4s |
-| 10 万曲库到首行曲目可见 | 2.16s | —    |
-
-### 2.2 内存
-
-| 场景                           | footprint | working set | 目标    |
-| ------------------------------ | --------- | ----------- | ------- |
-| 空库空闲（60s 稳定）           | 295.8MB   | 380.7MB     | < 300MB |
-| 典型播放（120s WAV，播放 60s） | 282.1MB   | 416.4MB     | < 450MB |
-| 10 万曲库加载                  | 390.1MB   | 417.7MB     | < 700MB |
-| 10 万曲库 + 播放               | 478.5MB   | 505.9MB     | < 700MB |
-| 10,000 文件扫描后              | 430.3MB   | 467.5MB     | —       |
-
-打包配置中启用了 `disable-oop-rasterization` 与 `disable-accelerated-2d-canvas`（播放器不使用 2D canvas），开启 locale 裁剪。空闲 footprint 距 300MB 目标仅余 4.2MB，仍需在 Windows/Linux 与真实声卡场景复测。
-
-### 2.3 CPU
-
-| 场景             | 引擎子进程 CPU | Electron 合计 CPU | 目标             |
-| ---------------- | -------------- | ----------------- | ---------------- |
-| 典型播放         | 0.6%           | 0%（快照）        | < 3%（单核折算） |
-| 10 万曲库 + 播放 | 0.5%           | 0.58%             | < 3%             |
-
-### 2.4 搜索（10 万曲库）
-
-| 查询                            | 中位数 | 目标    |
-| ------------------------------- | ------ | ------- |
-| 分页列表（limit=500, offset=0） | 31.9ms | —       |
-| 标题 `Track 054321`             | 75.1ms | < 100ms |
-| 艺术家 `E2E Artist`             | 70.9ms | < 100ms |
-| 艺术家分组                      | 12.6ms | —       |
-
-### 2.5 滚动
-
-| 指标                        | 结果                  | 目标               |
-| --------------------------- | --------------------- | ------------------ |
-| 帧间隔平均值                | 16.66ms（约 60.0fps） | 约 16.7ms（60fps） |
-| 帧间隔 P95                  | 18.60ms               | 无明显掉帧         |
-| 帧间隔最大值                | 19.20ms               | 无明显卡顿         |
-| 滚动期间 long task（>50ms） | 0                     | 0                  |
-
-### 2.6 扫描
-
-| 项                 | 结果                    | 目标                    |
-| ------------------ | ----------------------- | ----------------------- |
-| 添加目录           | ~5ms                    | —                       |
-| 扫描 10,000 个文件 | 4.80s                   | < 60s                   |
-| 结果               | 10,000 tracks，0 errors | 100% 无崩溃、无信息错误 |
-
-### 2.7 安装包
-
-| 产物                               | 大小                           | 目标    |
-| ---------------------------------- | ------------------------------ | ------- |
-| `dist/BiuPlayer_0.1.0_mac_x64.dmg` | 138,326,901 bytes（131.92MiB） | < 150MB |
-| `app.asar`                         | 31,930,214 bytes               | —       |
-| `biu-audio-engine`                 | 2,267,792 bytes                | —       |
-
-Windows 安装包/绿色版 zip 与 Linux AppImage/deb/rpm 体积未在本地构建，待 CI 矩阵复测。
+- **启动**：从发起 Electron 进程到 `app-shell` 可见（冷启动为首次空数据目录，热启动为同一空库再次启动）；100k 首次曲目为从启动到首行曲目可见。
+- **内存**：macOS `footprint` 对 Electron 主进程树（main + renderer + GPU + utility + 引擎子进程）的 `phys_footprint` 求和；空闲内存在校验启动后等待 60 秒再读，避免启动期缓存抖动。Windows/其他平台自动回退为工作集口径。
+- **CPU**：引擎进程使用 `ps` 采样；Electron 使用 `app.getAppMetrics()` 合计。二者分开列出，不相互包含。
+- **搜索**：预热 1 次后采样 5 次取中位数；包含 `queryTracks` 的 count 与当前页查询。
+- **滚动**：已加载页内连续 180 帧 `requestAnimationFrame`，用 `PerformanceObserver` 记录 >50ms 的 long task；采样前有预热。
+- **扫描**：记录从 `startScan` 到完成事件的墙钟时间，并核对 filesScanned/tracksFound/errors。
 
 ## 3. NFR 对照
 
-| NFR             | 结果                                        | 状态                   |
-| --------------- | ------------------------------------------- | ---------------------- |
-| NFR-01 启动     | macOS 单次样本达标；10 次中位数与三平台未测 | 部分完成               |
-| NFR-02 内存     | macOS 打包产物达标（空闲 295.8MB）          | 本机通过，余量小       |
-| NFR-03 CPU      | 引擎 0.6%（<3%）                            | 本机通过               |
-| NFR-04 界面流畅 | 滚动 16.66ms/帧，0 long task                | 本机通过（null 后端）  |
-| NFR-05 搜索     | 75.1ms（<100ms）                            | 本机通过               |
-| NFR-06 扫描     | 4.80s/10k（<60s）                           | 本机通过               |
-| NFR-08 长稳     | 8 小时 soak 未完成（见 §5）                 | 待完成                 |
-| NFR-11 包体     | macOS dmg 131.92MiB（<150MB）               | 本机通过，其他平台待测 |
+| 需求          | 目标                                                                | macOS x64 打包结果                                                                     | 结论                                    |
+| ------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | --------------------------------------- |
+| NFR-01 启动   | 冷启动 <3s；10 万曲库 <3s（首屏）/<4s（可操作）；三平台 10 次中位数 | 空库冷启动 **1.17s**、热启动 **1.18s**；10 万库首屏 **1.37s**、首个曲目 **2.16s**      | 单次样本通过；10 次中位数待 CI/复测补齐 |
+| NFR-02 内存   | 空闲 <300MB；播放 <450MB；10 万曲库 <700MB                          | 空闲 **295.8MB**；典型播放 **282.1MB**；10 万曲库加载 **390.1MB**、播放中 **478.5MB**  | 通过（见下方说明）                      |
+| NFR-03 CPU    | 播放 44.1k/16-bit 时音频引擎 <3%                                    | 引擎 **0.6%**（典型播放）/ **0.5%**（10 万曲库播放）；Electron 播放合计 **0.58%**      | 通过                                    |
+| NFR-04 流畅度 | 大列表滚动/动画 60fps，无持续掉帧                                   | 平均帧间隔 **16.66ms**（≈60fps），P95 **18.6ms**，最大 **19.2ms**，long task **0**     | 通过                                    |
+| NFR-05 搜索   | 10 万曲库搜索 <100ms                                                | 分页列表 **31.9ms**、标题召回 **75.1ms**、艺术家召回 **70.9ms**；艺术家分组 **12.6ms** | 通过（中位数）                          |
+| NFR-06 扫描   | 10,000 文件扫描 <60s                                                | **4.80s**，filesScanned=10,000、tracksFound=10,000、errors=0                           | 通过（本地合成夹具）                    |
+| NFR-08 长稳   | 24h 稳定，无内存泄漏（M2 目标；T3-04 先执行 8h）                    | 8 小时长跑 **进行中**；75 秒冒烟已通过（见 §5）                                        | 未完成                                  |
+| NFR-11 包体   | Windows 安装包/zip、macOS dmg <150MB                                | macOS dmg **138,326,901 字节（约 131.9MiB）**                                          | macOS 通过；Windows/Linux 待测          |
 
-## 4. 复现
+> NFR-02 的“典型播放”使用 120 秒 WAV 播放 60 秒以稳定；10 万曲库播放中数据会高于典型值，但仍低于 700MB。空闲内存 295.8MB 距离 300MB 目标只有约 1.4% 余量，后续若增加常驻资源必须重新测量。  
+> NFR-01 的官方口径要求三平台各 10 次取中位数；本次是 macOS 单次样本，不能替代正式验收。
 
-```bash
-pnpm run build
-pnpm exec electron-builder --mac dmg --x64
-BIU_E2E_EXECUTABLE="$PWD/dist/mac/BiuPlayer.app/Contents/MacOS/BiuPlayer" \
-  pnpm run benchmark:run
-```
+## 4. 明细
 
-Soak（默认 8 小时，60 秒采样）：
+### 4.1 启动
 
-```bash
-BIU_E2E_EXECUTABLE="$PWD/dist/mac/BiuPlayer.app/Contents/MacOS/BiuPlayer" \
-  pnpm run soak:run
-```
+| 场景                 |      耗时 |
+| -------------------- | --------: |
+| 首次空库（冷）       | 1,168.5ms |
+| 同空库再次启动（热） | 1,184.1ms |
+| 10 万曲库可见首屏    | 1,367.1ms |
+| 10 万曲库首行可见    | 2,157.8ms |
 
-短时长冒烟可用 `BIU_SOAK_SECONDS=70 BIU_SOAK_SAMPLE_SECONDS=15`；最终报告应使用默认 8 小时结果。`BIU_E2E_EXECUTABLE` 为空时使用本地构建的 Electron 与 `out/`，结果文件后缀会加 `-packaged` 区分。
+空数据目录和 10 万曲库均从临时 `BIU_USER_DATA_DIR` 启动；10 万曲库通过 `seedLibrary()` 直接写入 SQLite，避免扫描时间污染启动测量。
 
-## 5. 8 小时长稳
+### 4.2 内存
 
-脚本：[tests/benchmark/soak.spec.ts](../tests/benchmark/soak.spec.ts)。流程：20,000 条种子曲库 + 30 秒 WAV 以单曲循环播放；每 60 秒记录 Electron / 引擎内存与 CPU 到 `docs/benchmarks/soak-<platform>-<arch>.jsonl`，结束时写汇总 JSON，同时定期执行一次查询、分组与滚动检查。
+| 阶段               | footprint |   目标 |
+| ------------------ | --------: | -----: |
+| 60 秒空闲（空库）  |   295.8MB | <300MB |
+| 典型播放 60 秒     |   282.1MB | <450MB |
+| 10 万曲库加载      |   390.1MB | <700MB |
+| 10 万曲库 + 播放中 |   478.5MB | <700MB |
 
-- 已完成：70 秒短跑（5 个样本，约 1.3 分钟）通过，结果见 `docs/benchmarks/soak-darwin-x64.json` 与 `.jsonl`。
-- 待完成：默认 8 小时采样；结束后在本文补充内存增长趋势与最终结论。未完成前不将 NFR-08 标记为通过。
+macOS `footprint` 把引擎子进程也计入主进程树；引擎自身 RSS 约 6.8MB。开发构建的空闲数据为 281.8MB；打包构建的差距来自不同测量轮次的随机波动和打包 app 的额外资源。
 
-## 6. 限制
+### 4.3 十万曲库 + 搜索
 
-- 仅在 macOS x86_64 本机测量；Windows、Linux、macOS arm64 未测。
-- 使用 null 音频后端，未验证真实 CoreAudio/WASAPI/ALSA 输出、独占模式和物理设备热插拔对 CPU/内存的影响。
-- 当前为空闲/典型播放的单次样本；NFR-01 的 10 次中位数、8 小时 soak 与三平台扫描尚未完成。
-- 无签名构建；包体测试不含 Windows 安装器与 Linux 分发包。
+| 查询                       | 中位数 |    命中 |
+| -------------------------- | -----: | ------: |
+| 分页列表（limit 500）      | 31.9ms | 100,000 |
+| 标题搜索（`Track 054321`） | 75.1ms |       1 |
+| 艺术家搜索（`E2E Artist`） | 70.9ms | 100,000 |
+| 艺术家分组                 | 12.6ms |    1 组 |
 
-## 7. T2-16 历史阶段采样
+搜索中位数为 5 次采样并预热 1 次。
 
-2026-12-21 早期在未打包的 `out/` 产物上采样（`BIU_AUDIO_NULL=1`）：10 万曲库 + 30 秒 WAV 播放时，滚动帧间隔平均 16.59ms、P95 18.50ms、最大 18.90ms，long task 0，引擎 CPU 0.80%；Electron 工作集 495.1MB。该组数字保留于 [tests/e2e/performance.spec.ts](../tests/e2e/performance.spec.ts) 与 T2-16 提交记录，用于阶段回归对比。
+### 4.4 滚动
+
+- 180 帧滚动采样：平均 **16.66ms**、P95 **18.6ms**、最大 **19.2ms**。
+- `PerformanceObserver` 统计的 long task **0**。
+- 说明：虚拟列表使用固定行高 60px + 外层滚动容器，滚动时只更新可视范围附近的行；`MainPanel` 不再订阅整个扫描进度对象。
+
+### 4.5 一万文件扫描
+
+| 指标                          |            结果 |
+| ----------------------------- | --------------: |
+| 添加目录                      |           5.3ms |
+| 扫描总耗时                    |       4,803.5ms |
+| 文件数 / 入库曲目             | 10,000 / 10,000 |
+| 错误数                        |               0 |
+| 扫描结束时 Electron footprint |         430.3MB |
+
+扫描夹具是 10,000 个极短 WAV；真实混合格式、慢磁盘与标签密集目录会更慢。目标上限是 60 秒。
+
+### 4.6 CPU
+
+- 典型播放：引擎 **0.6%**；Electron 进程合计在该轮读取为 **0**（采样窗口内低于显示分辨率，以 JSON 为准）。
+- 10 万曲库播放：引擎 **0.5%**、Electron 合计 **0.575%**。
+- 以上为 null 音频后端下的软件解码与播放状态轮询；真实输出路径、独占缓冲和低延迟设置会改变 CPU 结果。
+
+### 4.7 包体
+
+| 产物                      |                         大小 |
+| ------------------------- | ---------------------------: |
+| macOS x64 dmg             | 138,326,901 字节（131.9MiB） |
+| `app.asar`                |              31,930,214 字节 |
+| `engine/biu-audio-engine` |               2,267,792 字节 |
+
+打包只保留 en-US / zh-CN / zh-TW 三套 Electron locale（12 个 `.lproj` 目录），并在生产环境启用 `--disable-oop-rasterization`、`--disable-accelerated-2d-canvas`；这些选项仅用于抵消 2D/列表渲染的常驻内存开销。包体尺寸见 [package-size-darwin-x64.json](benchmarks/package-size-darwin-x64.json)。
+
+## 5. 长稳测试
+
+- 配置：20,000 条种子曲目 + 30 秒 WAV，`repeat-one` 单曲循环；默认运行 8 小时，每 60 秒写入一行 JSONL 到 `docs/benchmarks/soak-<platform>-<arch>.jsonl`，结束后写汇总 JSON。
+- 75 秒冒烟（`BIU_SOAK_SECONDS=70`，每 15 秒采样）通过：Electron 内存 454.9MB → 426.3MB，峰值 454.9MB；引擎 RSS 10.80MB → 10.88MB；结束时仍在 `playing`。
+- 8 小时最终运行已于 2026-12-21 03:58 启动，采样文件见 [soak-darwin-x64.jsonl](benchmarks/soak-darwin-x64.jsonl)；结束后更新 `soak-darwin-x64.json` 与本报告。最终结果应与 NFR-08 的 24 小时目标分开评估，T3-04 只要求先做 8 小时。
+
+## 6. 限制与待补
+
+- 测量机器只有 macOS x86_64；macOS arm64、Windows x64、Linux x64 尚未采集。T3-07/发布 CI 需要按同一口径复测，并至少补齐三平台启动和包体数据。
+- 音频后端为 null，未测试真实 CoreAudio / WASAPI / ALSA 输出、独占模式、位完美与 DoP；这些不在 0.1.0 的 P0 范围，但 T3-04 的“播放时 CPU”需在发布前用真实设备抽样确认。
+- NFR-01 的“10 次取中位数”未完成；本次只采集了单次代表性样本。
+- 8 小时长稳仍在运行；24 小时长稳属于 M2。
+- 包体只测了 macOS dmg；Windows 安装包/zip、Linux AppImage/deb/rpm 没有在本机产出。
+- 曲线对比与设备差异应以 `docs/benchmarks/` 的原始 JSON 为准，不要只引用本文件的汇总值。
+
+## 7. T2-16 阶段性采样（历史）
+
+T2-16 曾用 `tests/e2e/performance.spec.ts` 在开发构建（100,000 曲库 + 30 秒 WAV）上得到：滚动平均 16.59ms、P95 18.50ms、最大 18.90ms；引擎 CPU 0.80%、Electron 合计 0.62%；10 万库内存 495.1MB。该阶段未使用打包产物，也不包含后续的 60 秒稳定口径；正式结果以本文件 §3–§4 的 T3-04 数据为准。
