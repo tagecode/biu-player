@@ -44,6 +44,18 @@ git push origin v0.1.0
 2. **汇总作业**：下载全部平台产物，核对标签/版本/发布说明与 7 个预期产物；生成 `SHA256SUMS` 与 `release-manifest.json`；使用 GitHub OIDC 生成 Artifact Attestation；创建 **Draft** GitHub Release。
 3. 发布流水线不会自动公开版本；必须由发布负责人在完成第 4 节校验后手动发布草稿。
 
+正式发布前可用 `workflow_dispatch` 做构建演练（不会创建 Release）：
+
+```bash
+gh workflow run release.yml --repo tagecode/biu-player --ref <branch-or-commit>
+```
+
+手动触发只执行四个构建作业并保留平台 artifact；`release` 汇总作业只在 tag 触发时运行。演练通过后再在已通过验收的提交上打 tag。Windows 安装器/便携包的专项验证由 `.github/workflows/windows-installer.yml` 执行，验证结果应记入 T3-09 验收记录；Linux 的 deb/rpm/AppImage 冒烟由 `.github/workflows/linux-package-smoke.yml` 执行，使用 dry-run 的 run ID：
+
+```bash
+gh workflow run linux-package-smoke.yml --repo tagecode/biu-player --ref main -f run_id=<release-workflow-run-id>
+```
+
 构建矩阵与产物名单：
 
 | 平台        | 运行器           | 产物                  |

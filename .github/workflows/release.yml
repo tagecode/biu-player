@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -131,6 +132,7 @@ jobs:
   release:
     name: Checksums, attestation and draft release
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     permissions:
