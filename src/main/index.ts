@@ -35,6 +35,7 @@ import { TrayService } from './services/tray'
 import { resolveStartupLanguage, startupErrorMessage } from './services/startup-messages'
 import { registerIpcHandlers } from './ipc/register'
 import { configureSessionSecurity } from './security/session'
+import { installOfflineSwitches } from './security/network-guard'
 import { createMainWindow } from './window'
 
 let database: DatabaseService | null = null
@@ -47,6 +48,10 @@ let quitting = false
 const openRequests = new OpenRequestController()
 
 app.setName(APP_DISPLAY_NAME)
+installOfflineSwitches(app.commandLine)
+if (app.isPackaged) {
+  app.commandLine.appendSwitch('host-resolver-rules', 'MAP * ~NOTFOUND, EXCLUDE localhost')
+}
 
 let appPaths: AppPaths | null = null
 let pathInitializationError: unknown = null

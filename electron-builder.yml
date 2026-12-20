@@ -47,6 +47,8 @@ extraResources:
     to: licenses/nlohmann.MIT
   - from: licenses/chardet.LICENSE
     to: licenses/chardet.LICENSE
+  - from: licenses/fflate.LICENSE
+    to: licenses/fflate.LICENSE
   - from: licenses/ffmpeg
     to: licenses/ffmpeg
 

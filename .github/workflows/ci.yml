@@ -43,6 +43,12 @@ jobs:
       - name: i18n source scan
         run: pnpm run check:i18n
 
+      - name: Network audit
+        run: pnpm run audit:network
+
+      - name: License audit
+        run: pnpm run audit:licenses
+
       - name: Typecheck
         run: pnpm run typecheck
 
