@@ -253,6 +253,11 @@ app.whenReady().then(() => {
     if (databaseService.quarantinedFile) {
       log.warn(`Database was unreadable and quarantined at ${databaseService.quarantinedFile}`)
     }
+    if (databaseService.legacyFile) {
+      log.warn(
+        `Database used an incompatible legacy schema and was moved to ${databaseService.legacyFile}; starting with an empty library.`
+      )
+    }
 
     const workerPath = app.isPackaged
       ? join(process.resourcesPath, 'app.asar.unpacked', 'out', 'main', 'scanner.js')
