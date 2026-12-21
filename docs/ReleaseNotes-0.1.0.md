@@ -34,6 +34,11 @@ gh attestation verify BiuPlayer_0.1.0_mac_x64.dmg --repo tagecode/biu-player
 - 设置中心、输出设备选择与丢失回退、托盘、关闭到托盘、单实例、文件拖放/外部打开、便携数据目录；Windows 安装器可选注册文件关联与开机启动。
 - 无账号、无遥测、无后台出站；日志、崩溃恢复提示与脱敏诊断包导出。
 
+## 修复
+
+- 修复选择非默认输出设备后，播放过程中界面状态可能回落到启动时默认设备的问题。
+- 修复关闭窗口时可能出现的 `Object has been destroyed` 未处理异常。
+
 ## 安装提示
 
 - **未签名构建**：本项目没有 Apple Developer ID / Windows EV 证书。macOS 首次打开可能被 Gatekeeper 拦截，Windows 可能显示 SmartScreen 警告。请先核对 `SHA256SUMS`，再按 [UserGuide.md](UserGuide.md) 的步骤操作。
