@@ -33,6 +33,13 @@ test('selects and persists the output device', async () => {
     const restartedSelect = runtime.page.getByTestId('settings-output-device')
     await expect(restartedSelect).toBeEnabled()
     await expect(restartedSelect).toHaveValue('null-alt')
+    await expect
+      .poll(async () =>
+        runtime!.page.evaluate(
+          async () => (await window.biu.playback.getState()).output?.selectedDeviceId
+        )
+      )
+      .toBe('null-alt')
   } finally {
     if (runtime) await runtime.app.close().catch(() => undefined)
     removeUserDataDir(userDataDir)
@@ -81,6 +88,17 @@ test('switches the output device while playing without interrupting playback', a
     const state = await runtime.page.evaluate(async () => await window.biu.playback.getState())
     expect(state.positionMs).toBeGreaterThan(0)
     expect(state.track?.title).toBe('device-switch')
+
+    await runtime.page.evaluate(async () => {
+      await window.biu.playback.getDevices()
+    })
+    await expect
+      .poll(async () =>
+        runtime!.page.evaluate(
+          async () => (await window.biu.playback.getState()).output?.selectedDeviceId
+        )
+      )
+      .toBe('null-alt')
   } finally {
     if (runtime) await runtime.app.close().catch(() => undefined)
     removeUserDataDir(userDataDir)

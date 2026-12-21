@@ -7,15 +7,15 @@
 ## 1. 基线与环境
 
 - 主开发机：macOS x64（Intel，16 GB）；Node 24.21.0；pnpm 11.28.5；Electron 44.13.3。
-- 候选代码：`main` 的 `63181b2`（PR #8 合并后，也是 `v0.1.0` tag 指向的提交）；产品代码与 `2c54852` 等价，之后仅新增测试/文档。`v0.1.0` tag 已触发 release 并生成 draft，等待人工 RC、8 小时 soak 后发布。
+- 候选代码：`main` 的 T3-09 RC 提交（含 §7 的两项修复；原 `v0.1.0` tag/draft 基于修复前提交，人工 RC 通过后需要重新生成）。当前已生成过 tag/draft，等待修复后重跑、人工 RC 与 8 小时 soak 后发布。
 - 密钥/签名：无 Apple Developer ID、无 Windows EV 证书；macOS 未签名、未公证。安装指引见 `docs/UserGuide.md`。
 
 ## 2. 自动化与构建证据
 
 | 项目               | 结果                                                                               | 证据                                                                                                          |
 | ------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| 单元测试           | 25 个文件、134 项通过                                                              | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`                                                         |
-| 覆盖率             | 语句 85.55%，行 86.94%；关键模块门槛 80%                                           | `coverage-report` artifact                                                                                    |
+| 单元测试           | 26 个文件、136 项通过                                                              | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`                                                         |
+| 覆盖率             | 语句 86.63%，行 88.09%；关键模块门槛 80%                                           | `coverage-report` artifact                                                                                    |
 | E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）                                         | `pnpm exec playwright test`；`tests/e2e`                                                                      |
 | 引擎测试           | ctest 2/2 通过（decoder 72 检查 + 端到端）                                         | `pnpm run test:engine`                                                                                        |
 | Windows 安装器验证 | 178 项检查通过                                                                     | `.github/workflows/windows-installer.yml`；main run `50690531360`（`2c54852`）；PR 分支 run `50683952487`     |
@@ -89,7 +89,7 @@
 | F-REL-10  | CI 质量门      | 通过   | PR quality 通过；分支保护必需检查已启用                                                                               |
 | F-QA-01   | 日志           | 通过   | `diagnostics.test.ts`、`diagnostics.spec.ts`（分级/轮转/导出/脱敏）                                                   |
 | F-QA-02   | 崩溃处理       | 通过   | `crash-tracker.test.ts`、启动提示与诊断导出                                                                           |
-| F-QA-03   | 单元测试       | 通过   | 134 项单测；覆盖率门槛已配置并入 CI                                                                                   |
+| F-QA-03   | 单元测试       | 通过   | 136 项单测；覆盖率门槛已配置并入 CI                                                                                   |
 | F-QA-08   | 文档           | 通过   | README、BuildGuide、UserGuide、ThemeDesign、Roadmap、Licenses、Troubleshooting、TestPlan                              |
 | F-QA-10   | 桌面安全基线   | 通过   | `session-security.test.ts`、`external.test.ts`、`ipc-validation.test.ts`、CSP/网络审计                                |
 
@@ -120,5 +120,11 @@
 
 - **T3-09 尚未关闭**：53 项 P0 中已具备实现与自动/构建证据的有 50 项（F-REL-01/07 已随 tag/draft 校验关闭）；F-REL-08、F-AUD-04、F-UI-08 三项 P0，以及 8 小时 soak、人工 RC 仍为 T3-09 的关闭项。
 - 未发现阻断级/严重级代码缺陷；T3-10（缓冲区与发布）进行中：`v0.1.0` tag/draft 已生成并校验，待人工 RC、soak 与正式发布。
+
+## 7. RC 修复记录
+
+- **恢复已保存输出设备后的状态**：`PlaybackService.ensureEngine()` 在处理启动偏好后改为读取引擎当前 `getState()` 输出，避免播放/查询设备时把界面状态退回启动时的默认设备；回归测试：`tests/e2e/audio-devices.spec.ts`。
+- **关闭窗口解绑异常**：`OpenRequestController` 在窗口/WebContents 已销毁时跳过解绑，修复窗口关闭时 `Unhandled TypeError: Object has been destroyed`；新增 `tests/unit/open-requests.test.ts`。
+- 候选提交在人工 RC 通过后需要重新生成 `v0.1.0` tag 与 draft release（当前 tag 指向修复前提交）。
 
 更新约定：关闭每一项后同步更新 §3 的 P0 表、§4 的 US 表、`docs/TestPlan.md` 与 `docs/Performance.md`，并在 PR 中附上对应 CI/运行链接。
