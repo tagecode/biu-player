@@ -112,6 +112,7 @@ function isCorruptionError(error: unknown): boolean {
 export class DatabaseService {
   private database: Database.Database
   quarantinedFile: string | null = null
+  legacyFile: string | null = null
   private readonly filePath: string
   private readonly migrations: Migration[]
 
@@ -124,16 +125,95 @@ export class DatabaseService {
     }
 
     this.database = this.openWithRecovery()
+
+    try {
+      this.handleUnversionedDatabase()
+      this.applyPragmas()
+      this.runMigrations()
+    } catch (error) {
+      if (this.database.open) {
+        this.database.close()
+      }
+      throw error
+    }
+  }
+
+  private applyPragmas(): void {
     this.database.pragma('journal_mode = WAL')
     this.database.pragma('synchronous = NORMAL')
     this.database.pragma('foreign_keys = ON')
+  }
 
-    try {
-      this.runMigrations()
-    } catch (error) {
-      this.database.close()
-      throw error
+  /**
+   * Databases from pre-versioning builds may contain tables but no
+   * `user_version`. If they already match the v1 schema, adopt the version;
+   * otherwise move the incompatible file aside (with its WAL sidecars) and
+   * start a fresh library instead of failing every launch with "table
+   * ... already exists".
+   */
+  private handleUnversionedDatabase(): void {
+    if (this.filePath === ':memory:') return
+
+    const currentVersion = this.database.pragma('user_version', { simple: true }) as number
+    if (currentVersion !== 0) return
+
+    const userObjects = this.database
+      .prepare(
+        "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL"
+      )
+      .all() as Array<{ type: string; name: string; sql: string }>
+    if (userObjects.length === 0) return
+
+    if (this.matchesBaselineSchema()) {
+      this.database.pragma('user_version = 1')
+      return
     }
+
+    this.quarantineLegacyDatabase()
+  }
+
+  private matchesBaselineSchema(): boolean {
+    const baselineMigrations = [...this.migrations]
+      .filter((migration) => migration.version <= 1)
+      .sort((left, right) => left.version - right.version)
+    if (!baselineMigrations.some((migration) => migration.version === 1)) return false
+
+    const expected = new Database(':memory:')
+    try {
+      for (const migration of baselineMigrations) {
+        expected.exec(migration.sql)
+      }
+      return this.schemaSignature(this.database) === this.schemaSignature(expected)
+    } finally {
+      expected.close()
+    }
+  }
+
+  private schemaSignature(database: Database.Database): string {
+    const objects = database
+      .prepare(
+        "SELECT type, name, sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND sql IS NOT NULL ORDER BY type, name"
+      )
+      .all() as Array<{ type: string; name: string; sql: string }>
+    return objects
+      .map(({ type, name, sql }) => `${type}:${name}:${sql.replace(/\s+/g, ' ').trim()}`)
+      .join('\n')
+  }
+
+  private quarantineLegacyDatabase(): void {
+    const quarantine = `${this.filePath}.legacy-${Date.now()}`
+
+    this.database.close()
+    renameSync(this.filePath, quarantine)
+    for (const suffix of ['-wal', '-shm', '-journal']) {
+      const sidecar = `${this.filePath}${suffix}`
+      if (existsSync(sidecar)) {
+        renameSync(sidecar, `${quarantine}${suffix}`)
+      }
+    }
+
+    this.legacyFile = quarantine
+    this.database = this.openWithRecovery()
   }
 
   private openWithRecovery(): Database.Database {

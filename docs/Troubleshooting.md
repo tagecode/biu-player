@@ -10,7 +10,8 @@
 2. 打开 `logs/main.log` 查看初始化错误。
 3. 若 `config.json` 损坏，应用会把坏文件重命名为 `config.json.corrupt-*` 并用默认配置启动；需要恢复旧设置时可从备份手动取回。
 4. 若 `library.db` 损坏，应用会把坏文件重命名备份（`library.db.corrupt-*`）并以空库启动；不会静默丢失原文件。
-5. 检查应用版本/Node/Electron 是否匹配构建要求，重新安装依赖见 [BuildGuide.md](BuildGuide.md)。
+5. 若 `library.db` 来自旧的不兼容开发版本（没有 `user_version` 且 schema 不匹配当前版本），应用会把它重命名为 `library.db.legacy-*` 并新建空库；旧文件保留在数据目录中，可手动备份或重新加入曲库。
+6. 检查应用版本/Node/Electron 是否匹配构建要求，重新安装依赖见 [BuildGuide.md](BuildGuide.md)。
 
 ### 窗口关闭后程序仍在运行
 
