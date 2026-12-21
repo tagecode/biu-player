@@ -4,12 +4,6 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- 启动时可识别不含版本号的数据库：结构匹配时自动补记版本，不兼容的旧版 `library.db` 会重命名为 `library.db.legacy-*` 后以新库启动，避免 `table tracks already exists` 启动失败。
-- 修复 `pnpm dev` 下界面空白：开发 CSP 放行 Vite/React Fast Refresh 的内联 preamble 与本机 HMR 连接；生产 CSP 保持严格。
-- 把 SQLite 关闭推迟到所有渲染窗口关闭后的 `will-quit`，避免退出过程中仍在进行的曲库 IPC 调用报 `The database connection is not open`。
-
 ## [0.1.0] - 2026-12-21
 
 首个可用版本，对应 MVP 范围（53 项 P0）。
@@ -30,6 +24,9 @@
 
 - 恢复已保存的输出设备后，界面状态会重新读取引擎当前输出，不再错误回退为默认设备。
 - 关闭窗口时不再对已销毁的 WebContents 解绑，避免主进程记录未处理的 `Object has been destroyed` 异常。
+- 启动时可识别不含版本号的数据库：结构匹配时自动补记版本，不兼容的旧版 `library.db` 会重命名为 `library.db.legacy-*` 后以新库启动，避免 `table tracks already exists` 启动失败。
+- 修复 `pnpm dev` 下界面空白：开发 CSP 放行 Vite/React Fast Refresh 的内联 preamble 与本机 HMR 连接；生产 CSP 保持严格。
+- 把 SQLite 关闭推迟到所有渲染窗口关闭后的 `will-quit`，避免退出过程中仍在进行的曲库 IPC 调用报 `The database connection is not open`。
 
 ### Security
 
