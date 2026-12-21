@@ -69,9 +69,9 @@ MVP 安全基线通过：未发现高危或严重依赖漏洞，未发现远程�
 
 ## 7. 自动化验证记录
 
-- 单元测试：26 个文件、136 项通过（含 `external.test.ts`、`session-security.test.ts`、`ipc-validation.test.ts`、`network-guard.test.ts`、`paths.test.ts` 等安全专项）。
-- 覆盖率：核心逻辑全文件 86.63% statements / 78.22% branches / 87.14% functions / 88.09% lines（`pnpm run test:coverage`）。
-- E2E：31 项通过（`pnpm run test:e2e`），其中 2 项为网络/权限/CSP/导航安全用例。
+- 单元测试：26 个文件、139 项通过（含 `external.test.ts`、`session-security.test.ts`、`ipc-validation.test.ts`、`network-guard.test.ts`、`paths.test.ts` 等安全专项）。
+- 覆盖率：核心逻辑全文件 86.69% statements / 78.31% branches / 87.17% functions / 88.15% lines（`pnpm run test:coverage`）。
+- E2E：33 项通过（`pnpm run test:e2e`），其中 2 项为网络/权限/CSP/导航安全用例。
 - 静态检查：lint、i18n 扫描、网络审计、依赖审计、许可证审计、typecheck 全部通过。
 - 引擎：本轮未修改引擎代码；最近一次 CTest 2/2 通过（`pnpm run test:engine`）。
 
