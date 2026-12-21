@@ -1,34 +1,34 @@
 # BiuPlayer 0.1.0 验收记录（T3-09）
 
-> 状态：**进行中**（自动化验收与 8 小时 soak 已归档；`v0.1.0` 正按 `536d15b` 之后的修复重建，最终 tag/run 证据在重建后更新；等待人工 RC 与发布确认）。本文件在 T3-09 期间持续更新；未关闭项见 §5。最后一次更新：2026-12-21。
+> 状态：**进行中**（自动化验收、8 小时 soak 与重建的 `v0.1.0` tag/draft 已归档；等待人工 RC 与发布确认）。本文件在 T3-09 期间持续更新；未关闭项见 §5。最后一次更新：2026-12-21。
 >
 > 验收对象：BiuPlayer「博音音乐播放器」M1 MVP（`0.1.0`），对应 `docs/Mvp.md` §2.1 的 53 项 P0 与 §5.4/§5.5 的出口条件。
 
 ## 1. 基线与环境
 
 - 主开发机：macOS x64（Intel，16 GB）；Node 24.21.0；pnpm 11.28.5；Electron 44.13.3。
-- 候选代码：`main`（基于 `ea234c9`，包含 `536d15b` 之后的三个修复及本次文档更新）；`v0.1.0` 将按该提交重建，最终 tag 与 run 证据在重建后回填。
-- 旧 `v0.1.0` tag（`536d15b`）和 draft 为上一轮候选记录；本次重建后 §2、§3 的 F-REL 证据与 §7 的 tag 记录同步替换。
+- 候选代码：`v0.1.0` tag（`81f3f6c`），包含 `536d15b` 之后的三个修复与发布产物隔离修复。
+- 上一轮 `v0.1.0` tag（`536d15b`）不含三个后续修复，已被本次重建替换。
 - 密钥/签名：无 Apple Developer ID、无 Windows EV 证书；macOS 未签名、未公证。安装指引见 `docs/UserGuide.md`。
 
 ## 2. 自动化与构建证据
 
-| 项目               | 结果                                                                                                                                 | 证据                                                                                          |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| 单元测试           | 26 个文件、139 项通过                                                                                                                | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`                                         |
-| 覆盖率             | 语句 86.69%，行 88.15%；关键模块门槛 80%                                                                                             | `coverage-report` artifact                                                                    |
-| E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）                                                                                           | `pnpm exec playwright test`；`tests/e2e`                                                      |
-| 引擎测试           | ctest 2/2 通过（decoder 72 检查 + 端到端）                                                                                           | `pnpm run test:engine`                                                                        |
-| Windows 安装器验证 | 待重建后重新执行（上一轮 `536d15b` run `50725935893`：178 项检查通过）                                                               | `.github/workflows/windows-installer.yml`；新 tag 代码复验后回填 run id                       |
-| Release dry-run    | 四平台构建成功；artifact-isolation 修复后 mac 各 job 只发布本架构 DMG；非 tag 时 release job 跳过                                    | `.github/workflows/release.yml`；main run `50690511952`；artifact-isolation run `50717796913` |
-| macOS 产物校验     | dry-run 中各 mac artifact 仅含一个 DMG，x64/arm64 两个产物 `hdiutil verify` 均通过                                                   | 下载 asset `biuplayer-macos-x64` / `biuplayer-macos-arm64` 后本机校验                         |
-| Release tag        | 待按最新 main 重建 `v0.1.0`（上一轮 `536d15b` / run `50727977741` 将被替换）                                                         | `.github/workflows/release.yml`；重建后回填 release run 与 9 个资产列表                       |
-| Release 校验       | 待重建后校验（上一轮 `536d15b` 的 7 个平台资产 `SHA256SUMS` 与 attestation 全部通过；x64/arm64 DMG `hdiutil verify` 通过）           | 新 `SHA256SUMS`、`gh attestation verify`、`hdiutil verify`；重建后回填                        |
-| 性能基准           | macOS x64 打包基线通过；详见 `docs/Performance.md`                                                                                   | `benchmark.spec.ts` / `soak.spec.ts`                                                          |
-| 10 万文件扫描      | 100,000 文件入库、errors=0、33.19s；暂停/恢复 302ms；最大帧间隔 87.9ms（开发构建）                                                   | `docs/benchmarks/scan-100000-darwin-x64.json`；`tests/benchmark/benchmark.spec.ts`            |
-| 8 小时长稳         | **通过**：480 样本、28,800 秒，结束仍 `playing`；Electron 内存 435.6→331.0MB（峰值 455.8MB），引擎 RSS 6.87→4.35MB，内存增长断言通过 | `docs/benchmarks/soak-darwin-x64.json`、`soak-darwin-x64.jsonl`                               |
-| Linux 包冒烟       | 待新 release 产物重跑（上一轮 `536d15b` 产物 run `50729071326`：5 个作业通过）                                                       | `.github/workflows/linux-package-smoke.yml`；重建后使用新 release 的 `run_id` 复验并回填      |
-| 分支保护           | `quality` 必需、strict、PR 必需、0 审批、对话解决、`enforce_admins=true`                                                             | GitHub repository settings                                                                    |
+| 项目               | 结果                                                                                                                                 | 证据                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| 单元测试           | 26 个文件、139 项通过                                                                                                                | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`                                                              |
+| 覆盖率             | 语句 86.69%，行 88.15%；关键模块门槛 80%                                                                                             | `coverage-report` artifact                                                                                         |
+| E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）                                                                                           | `pnpm exec playwright test`；`tests/e2e`                                                                           |
+| 引擎测试           | ctest 2/2 通过（decoder 72 检查 + 端到端）                                                                                           | `pnpm run test:engine`                                                                                             |
+| Windows 安装器验证 | 178 项检查通过                                                                                                                       | `.github/workflows/windows-installer.yml`；main run `50824887062`（`81f3f6c`，最终 tag 代码）                      |
+| Release dry-run    | 四平台构建成功；artifact-isolation 修复后 mac 各 job 只发布本架构 DMG；非 tag 时 release job 跳过                                    | `.github/workflows/release.yml`；main run `50690511952`；artifact-isolation run `50717796913`                      |
+| macOS 产物校验     | dry-run 中各 mac artifact 仅含一个 DMG，x64/arm64 两个产物 `hdiutil verify` 均通过                                                   | 下载 asset `biuplayer-macos-x64` / `biuplayer-macos-arm64` 后本机校验                                              |
+| Release tag        | **v0.1.0 已重建**（`81f3f6c`）；9 个资产（7 个平台包 + `SHA256SUMS` + `release-manifest.json`）                                      | `.github/workflows/release.yml`；release run `50824838257`；draft 未发布                                           |
+| Release 校验       | release run 产出 7 个平台资产与 2 个元数据文件；`SHA256SUMS`、`release-manifest.json` 的 attestation 本机校验通过；Linux 包冒烟通过  | release run `50824838257`；`SHA256SUMS`、`gh attestation verify`；Linux smoke `50829541013`；新 DMG 本机挂载未重跑 |
+| 性能基准           | macOS x64 打包基线通过；详见 `docs/Performance.md`                                                                                   | `benchmark.spec.ts` / `soak.spec.ts`                                                                               |
+| 10 万文件扫描      | 100,000 文件入库、errors=0、33.19s；暂停/恢复 302ms；最大帧间隔 87.9ms（开发构建）                                                   | `docs/benchmarks/scan-100000-darwin-x64.json`；`tests/benchmark/benchmark.spec.ts`                                 |
+| 8 小时长稳         | **通过**：480 样本、28,800 秒，结束仍 `playing`；Electron 内存 435.6→331.0MB（峰值 455.8MB），引擎 RSS 6.87→4.35MB，内存增长断言通过 | `docs/benchmarks/soak-darwin-x64.json`、`soak-darwin-x64.jsonl`                                                    |
+| Linux 包冒烟       | 5 个作业通过：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage                                                               | `.github/workflows/linux-package-smoke.yml`；最终 release 产物 run `50829541013`（release `50824838257`）          |
+| 分支保护           | `quality` 必需、strict、PR 必需、0 审批、对话解决、`enforce_admins=true`                                                             | GitHub repository settings                                                                                         |
 
 ## 3. P0 逐项验收清单
 
@@ -80,14 +80,14 @@
 | F-SET-06  | 关于页         | 通过   | `settings.spec.ts`（版本/运行时/许可）                                                                                                                                                    |
 | F-I18N-01 | 多语言         | 通过   | `locales.test.ts`、`i18n.spec.ts`、`check-i18n` 与 `i18n-scan.test.ts`                                                                                                                    |
 | F-NET-04  | 隐私保证       | 通过   | `network-security.spec.ts`、`network-guard.test.ts`、`audit:network`                                                                                                                      |
-| F-REL-01  | CI 构建矩阵    | 通过   | `.github/workflows/release.yml`；dry-run `50717796913` 与上一轮 release run `50727977741` 四平台构建成功；新 tag 重建后复验                                                               |
+| F-REL-01  | CI 构建矩阵    | 通过   | `.github/workflows/release.yml`；dry-run `50717796913` 与最终 release run `50824838257` 四平台构建成功                                                                                    |
 | F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）                                                                                                                           |
 | F-REL-03  | Windows 安装版 | 通过   | 178 项检查覆盖安装/升级/卸载、文件关联、开机启动与清理                                                                                                                                    |
 | F-REL-04  | macOS 分发包   | 通过   | 最终 release 产出 Intel/Apple Silicon dmg；产物隔离后两份单架构 DMG 均 `hdiutil verify` 通过；`UserGuide.md` 未签名/去隔离说明                                                            |
-| F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（上一轮 release 产物 run `50729071326`；新 tag 重建后复验）                                                   |
+| F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（最终 release 产物 run `50829541013`）                                                                        |
 | F-REL-06  | 产物命名       | 通过   | dry-run artifacts 含版本/平台/架构；draft release 命名脚本                                                                                                                                |
-| F-REL-07  | 校验与溯源     | 通过   | 上一轮 release run `50727977741` 的 7 个平台资产 `SHA256SUMS` 与 attestation 全部通过；两份 DMG `hdiutil verify` 通过；新 tag 重建后重新校验                                              |
-| F-REL-08  | 发布流程       | 待发布 | 上一轮 tag/draft 已重建（release run `50727977741`）；本次按最新 main 重建后，人工确认、发布与撤回流程待执行                                                                              |
+| F-REL-07  | 校验与溯源     | 通过   | 最终 release run `50824838257` 产出 7 个平台资产 `SHA256SUMS` 与 attestation；`SHA256SUMS`、`release-manifest.json` 的 attestation 本机校验通过；新 DMG 本机挂载未重跑                    |
+| F-REL-08  | 发布流程       | 待发布 | 最终 tag/draft 已重建（release run `50824838257`）；人工确认、发布与撤回流程待执行                                                                                                        |
 | F-REL-10  | CI 质量门      | 通过   | PR quality 通过；分支保护必需检查已启用                                                                                                                                                   |
 | F-QA-01   | 日志           | 通过   | `diagnostics.test.ts`、`diagnostics.spec.ts`（分级/轮转/导出/脱敏）                                                                                                                       |
 | F-QA-02   | 崩溃处理       | 通过   | `crash-tracker.test.ts`、启动提示与诊断导出                                                                                                                                               |
@@ -107,12 +107,12 @@
 | US-06 | 通过   | 同名歌词、逐行同步、点击跳转、编码；`lyrics.spec.ts`                                                            |
 | US-07 | 通过   | 宋韵浅/深主题、首次启动宋式美学、主题令牌；`ThemeDesign.md`                                                     |
 | US-08 | 通过   | 便携数据目录、便携标记、单实例；Windows 安装器验证与 `open-files.spec.ts`                                       |
-| US-09 | 待发布 | `v0.1.0` 候选按最新 main 重建中；上一轮 tag/draft 的 checksums/attestation 已验证；仍待重建后确认发布           |
+| US-09 | 待发布 | 最终 `v0.1.0` tag/draft 已重建并验证 checksums/attestation；仍待人工确认发布                                    |
 | US-10 | 通过   | 零后台请求与安全基线测试、依赖审计                                                                              |
 
 ## 5. 未关闭项
 
-1. **F-REL-08（发布确认）**：按最新 main 重建的 `v0.1.0` tag/draft 尚待最终校验；上一轮 tag/draft（run `50727977741`）的 checksums、attestation、DMG 与 Linux 包已校验通过；人工确认、发布与撤回流程未执行。
+1. **F-REL-08（发布确认）**：最终 `v0.1.0` tag/draft 已重建，checksums、attestation 与 Linux 包校验通过；新 DMG 的本机挂载未重跑；人工确认、发布与撤回流程未执行。
 2. **F-AUD-04（真实设备热插拔）**：枚举/切换/回退逻辑与单测/安装器验证已具备，本机 CoreAudio 切换设备抽查通过；实体 USB DAC/蓝牙/系统切换的 RC 清单未执行。
 3. **F-UI-08（多屏/缩放/拖拽/置顶/透明度）**：实现和配置存在，多屏、系统缩放、真实窗口拖拽需人工 RC。
 4. **人工 RC 清单**：Windows 10 实机、macOS Apple Silicon 实机、Linux 桌面环境、三平台安装/启动/卸载仍需按 `docs/ReleaseProcess.md` 填写。
@@ -123,7 +123,7 @@
 - **T3-09 尚未关闭**：53 项 P0 中已具备实现与自动/构建证据的有 50 项；F-REL-08、F-AUD-04、F-UI-08 三项 P0 及人工 RC 仍为 T3-09 的关闭项。
 - 8 小时长稳已通过（480 样本、28,800 秒、结束仍 `playing`、内存无增长）；未发现阻断级/严重级代码缺陷。
 - **M0 出口与三平台性能证据仍未闭环**：没有独立 M0 报告，性能/长稳仅有 macOS x64 + null 后端数据；Windows/Linux/Apple Silicon 指标、真实声卡路径与三平台 10 次中位数仍需人工 RC 补齐。这一点不改变 50/53 的 P0 计数，但阻断严格意义上的 MVP 出口判定。
-- T3-10（缓冲区与发布）进行中：`v0.1.0` 正按最新 main 重建，重建后的 tag、draft 与产物校验待确认；人工 RC、发布与撤回验证待执行。
+- T3-10（缓冲区与发布）进行中：`v0.1.0` 最终 tag/draft 已重建并通过发布流水线与 Linux 包冒烟；人工 RC、发布与撤回验证待执行。
 
 ## 7. RC 修复记录
 
@@ -133,7 +133,7 @@
 - **恢复已保存输出设备后的状态**：`PlaybackService.ensureEngine()` 在处理启动偏好后改为读取引擎当前 `getState()` 输出，避免播放/查询设备时把界面状态退回启动时的默认设备；回归测试：`tests/e2e/audio-devices.spec.ts`。
 - **关闭窗口解绑异常**：`OpenRequestController` 在窗口/WebContents 已销毁时跳过解绑，修复窗口关闭时 `Unhandled TypeError: Object has been destroyed`；新增 `tests/unit/open-requests.test.ts`。
 - **发布产物隔离**：`release.yml` 原先每个平台 job 上传全部平台 glob，两个 macOS artifact 都包含 x64/arm64 两个 DMG，下载合并时重复文件名覆盖，导致哈希/attestation 通过但 DMG 损坏（`hdiutil verify` 错误 3840）。已改为各平台/架构独立上传，macOS 仅上传 `matrix.arch` 对应 DMG；dry-run `50717796913` 验证两个 artifact 各仅含一个 DMG 且均可挂载。
-- 旧 tag/draft 已撤回（run `50696049984` 修复前版本、run `50713756085` 产物损坏版本）；最终 tag 已重建。
-- 上一轮最终 tag `v0.1.0` 于 2026-12-21 重建于 `536d15b`；release run `50727977741` 成功，9 个资产校验和/attestation 全部通过，两份 mac DMG `hdiutil verify` 通过，Linux 冒烟 run `50729071326` 通过；draft 未发布。该 tag 不包含上述三个后续修复，本次按最新 main 重建，最终 tag/run 记录将在重建后替换本段。
+- 旧 tag/draft 已撤回（run `50696049984` 修复前版本、run `50713756085` 产物损坏版本）；`536d15b` 重建（run `50727977741`）通过了产物隔离修复后的校验，但不包含三个后续修复。
+- 最终 tag `v0.1.0` 于 2026-12-21 重建于 `81f3f6c`；release run `50824838257` 成功，9 个资产（7 个平台包 + `SHA256SUMS` + `release-manifest.json`）；`SHA256SUMS`/manifest 的 attestation 本机校验通过；Linux 冒烟 run `50829541013` 通过；新 DMG 本机挂载未重跑；draft 未发布。
 
 更新约定：关闭每一项后同步更新 §3 的 P0 表、§4 的 US 表、`docs/TestPlan.md` 与 `docs/Performance.md`，并在 PR 中附上对应 CI/运行链接。
