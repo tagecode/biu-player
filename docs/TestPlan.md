@@ -19,7 +19,7 @@
 - 引擎：`engine/build` 下 CTest 2/2 通过。
 - E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
 - Windows 安装器验证：GitHub Actions `windows-installer` 对 NSIS 安装/升级/卸载、文件关联、开机启动、portable zip 与 `--hidden` 启动执行 178 项检查，当前通过。
-- 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳与三平台复测见 T3-04/T3-07 记录。
+- 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳已通过（480 样本、28,800 秒、结束仍 `playing`、内存无增长，见 Performance.md §5）；三平台复测与真实声卡人工 RC 见 T3-04/T3-07 记录。
 - 十万文件扫描（F-LIB-02）：开发构建下 100,000 文件全部入库、耗时 33.19s、errors=0，暂停 302ms，最大 rAF 间隔 87.9ms；原始数据见 [scan-100000-darwin-x64.json](benchmarks/scan-100000-darwin-x64.json)、说明见 [Performance.md](Performance.md)。
 
 > 数字随测试补充会变化；以 CI 和本地命令输出为准。
@@ -151,4 +151,4 @@ pnpm exec playwright test tests/e2e/core-smoke.spec.ts --repeat-each 3
 
 - 真实声卡的 CoreAudio / WASAPI / ALSA 输出、独占模式、位完美与 DoP 属于 T1-04/T3-04 的硬件验收，不在 null 后端 E2E 中。
 - Windows/Linux 的真实安装包、系统托盘和桌面集成在 T3-07/T3-09 手工验证。
-- 8 小时稳定性测试由 `tests/benchmark/soak.spec.ts` 启动（默认 28,800 秒），三平台性能基准在 T3-04/T3-07 归档原始数据；当前本地只完成了 macOS x64 的打包产物采样与短时长稳冒烟，未测平台/真实声卡输出在 [Performance.md](Performance.md) 中明确标注。
+- 8 小时稳定性测试由 `tests/benchmark/soak.spec.ts` 启动（默认 28,800 秒），三平台性能基准在 T3-04/T3-07 归档原始数据；当前本地已完成 macOS x64 的打包产物采样与 8 小时长稳，未测平台/真实声卡输出在 [Performance.md](Performance.md) 中明确标注。
