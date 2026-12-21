@@ -680,7 +680,13 @@ export class PlaybackService {
       }
       this.preferencesApplied = true
     }
-    this.state.output = ready.output
+    try {
+      const engineState = await this.engine.getState()
+      this.state.output = engineState.output
+    } catch (error) {
+      this.state.output = ready.output
+      log.debug('Failed to refresh output state after engine start', error)
+    }
   }
 
   private async playQueueIndex(index: number): Promise<void> {

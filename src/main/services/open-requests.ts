@@ -27,7 +27,12 @@ export class OpenRequestController {
     window.webContents.on('did-start-loading', onStartLoading)
     window.once('closed', onClosed)
     this.detachWindow = () => {
-      window.webContents.removeListener('did-start-loading', onStartLoading)
+      if (window.isDestroyed()) {
+        return
+      }
+      if (!window.webContents.isDestroyed()) {
+        window.webContents.removeListener('did-start-loading', onStartLoading)
+      }
       window.removeListener('closed', onClosed)
     }
   }

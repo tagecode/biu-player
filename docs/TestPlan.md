@@ -15,7 +15,7 @@
 
 最近一次本地基线（macOS，2026-12-21）：
 
-- Vitest：25 个文件、134 项通过；核心逻辑整体 85.55% statements / 86.94% lines。
+- Vitest：26 个文件、136 项通过；核心逻辑整体 86.63% statements / 88.09% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
 - E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
 - Windows 安装器验证：GitHub Actions `windows-installer` 对 NSIS 安装/升级/卸载、文件关联、开机启动、portable zip 与 `--hidden` 启动执行 178 项检查，当前通过。
