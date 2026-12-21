@@ -10,6 +10,7 @@ const sessionMock = vi.hoisted(() => ({
 }))
 
 const logMock = vi.hoisted(() => ({ warn: vi.fn() }))
+const toolkitMock = vi.hoisted(() => ({ dev: false }))
 
 vi.mock('electron', () => ({
   session: { defaultSession: sessionMock }
@@ -20,7 +21,11 @@ vi.mock('electron-log/main', () => ({
 }))
 
 vi.mock('@electron-toolkit/utils', () => ({
-  is: { dev: false }
+  is: {
+    get dev() {
+      return toolkitMock.dev
+    }
+  }
 }))
 
 type PermissionRequestHandler = (
@@ -31,6 +36,7 @@ type PermissionRequestHandler = (
 
 describe('session security configuration', () => {
   beforeEach(() => {
+    toolkitMock.dev = false
     vi.clearAllMocks()
     vi.resetModules()
   })
@@ -71,5 +77,24 @@ describe('session security configuration', () => {
     expect(csp).toContain("connect-src 'none'")
     expect(csp).not.toContain('localhost')
     expect(headers['X-Test']).toEqual(['1'])
+  })
+
+  it('allows the Vite React Fast Refresh preamble in development', async () => {
+    toolkitMock.dev = true
+    const { configureSessionSecurity } = await import('../../src/main/security/session')
+    configureSessionSecurity()
+
+    const onHeadersReceived = sessionMock.webRequest.onHeadersReceived.mock.calls[0]?.[0] as (
+      details: { responseHeaders: Record<string, string[]> },
+      callback: (response: { responseHeaders: Record<string, string[]> }) => void
+    ) => void
+    const response = vi.fn()
+    onHeadersReceived({ responseHeaders: {} }, response)
+
+    const headers = response.mock.calls[0]?.[0].responseHeaders as Record<string, string[]>
+    const csp = headers['Content-Security-Policy']?.[0] ?? ''
+    expect(csp).toContain("script-src 'self' 'unsafe-inline'")
+    expect(csp).toContain("connect-src 'self' ws://localhost:* http://localhost:*")
+    expect(csp).not.toContain("connect-src 'none'")
   })
 })

@@ -8,10 +8,11 @@ const developmentCspPlugin = (): Plugin => ({
   name: 'biu-development-csp',
   apply: 'serve',
   transformIndexHtml(html) {
-    return html.replace(
-      "connect-src 'none'",
-      "connect-src 'self' ws://localhost:* http://localhost:*"
-    )
+    // React Fast Refresh injects an inline preamble in development. The
+    // production CSP keeps script-src strict; only the dev server relaxes it.
+    return html
+      .replace("script-src 'self'", "script-src 'self' 'unsafe-inline'")
+      .replace("connect-src 'none'", "connect-src 'self' ws://localhost:* http://localhost:*")
   }
 })
 
