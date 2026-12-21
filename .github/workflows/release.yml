@@ -114,7 +114,10 @@ jobs:
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Upload platform artifacts
+      # Keep platform artifacts disjoint: the release job merges downloads by
+      # basename, so overlapping artifacts would overwrite the same files.
+      - name: Upload Windows artifacts
+        if: matrix.target == 'win'
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
@@ -123,8 +126,24 @@ jobs:
           path: |
             dist/BiuPlayer_*_win64_setup.exe
             dist/BiuPlayer_*_win64_portable.zip
-            dist/BiuPlayer_*_mac_x64.dmg
-            dist/BiuPlayer_*_mac_arm64.dmg
+
+      - name: Upload macOS artifact
+        if: matrix.target == 'mac'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
+          path: dist/BiuPlayer_*_mac_${{ matrix.arch }}.dmg
+
+      - name: Upload Linux artifacts
+        if: matrix.target == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          retention-days: 14
+          path: |
             dist/BiuPlayer_*_linux_x64.AppImage
             dist/BiuPlayer_*_linux_x64.deb
             dist/BiuPlayer_*_linux_x64.rpm
