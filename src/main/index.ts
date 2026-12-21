@@ -188,8 +188,6 @@ app.on('before-quit', (event) => {
 
   const activePlayback = playbackService
   if (!activePlayback) {
-    database?.close()
-    database = null
     return
   }
 
@@ -201,8 +199,6 @@ app.on('before-quit', (event) => {
     })
     .finally(() => {
       playbackService = null
-      database?.close()
-      database = null
       app.quit()
     })
 })
@@ -211,6 +207,14 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') {
     app.quit()
   }
+})
+
+// Close SQLite only after every renderer window has gone. Closing it during
+// before-quit can race with in-flight library IPC calls and surface confusing
+// "The database connection is not open" errors while the app is shutting down.
+app.on('will-quit', () => {
+  database?.close()
+  database = null
 })
 
 app.whenReady().then(() => {
