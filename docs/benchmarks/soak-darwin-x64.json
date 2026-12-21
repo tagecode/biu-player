@@ -1,9 +1,9 @@
 {
-  "generatedAt": "2026-12-20T19:10:16.246Z",
-  "startedAt": "2026-12-20T19:09:01.240Z",
-  "durationSeconds": 75,
-  "requestedDurationSeconds": 70,
-  "sampleIntervalSeconds": 15,
+  "generatedAt": "2026-12-21T03:58:54.387Z",
+  "startedAt": "2026-12-20T19:58:54.037Z",
+  "durationSeconds": 28800,
+  "requestedDurationSeconds": 28800,
+  "sampleIntervalSeconds": 60,
   "finalPlaybackStatus": "playing",
   "platform": "darwin",
   "arch": "x64",
@@ -17,14 +17,14 @@
     "appVersion": "0.1.0",
     "audioBackend": "null"
   },
-  "samples": 5,
+  "samples": 480,
   "initial": {
-    "electronMemoryMb": 454.9375,
-    "engineRssMb": 10.80078125
+    "electronMemoryMb": 435.60546875,
+    "engineRssMb": 6.87109375
   },
   "final": {
-    "electronMemoryMb": 426.25390625,
-    "engineRssMb": 10.87890625
+    "electronMemoryMb": 330.97265625,
+    "engineRssMb": 4.3515625
   },
-  "peakElectronMemoryMb": 454.9375
+  "peakElectronMemoryMb": 455.78125
 }

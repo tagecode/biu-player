@@ -83,6 +83,10 @@ sha256sum -c SHA256SUMS
 # macOS
 shasum -a 256 -c SHA256SUMS
 
+# macOS：不仅校验哈希，还要确认 DMG 可挂载（2026-12-21 曾因发布产物重复合并造成哈希正确但镜像损坏）
+hdiutil verify BiuPlayer_0.1.0_mac_x64.dmg
+hdiutil verify BiuPlayer_0.1.0_mac_arm64.dmg
+
 # 对每个平台包验证构建溯源
 gh attestation verify BiuPlayer_0.1.0_mac_x64.dmg --repo tagecode/biu-player
 gh attestation verify BiuPlayer_0.1.0_win64_setup.exe --repo tagecode/biu-player
