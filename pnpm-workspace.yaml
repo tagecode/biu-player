@@ -4,3 +4,4 @@ allowBuilds:
   electron-winstaller: true
 overrides:
   tar: 8.1.10
+  plist: 5.2.2
