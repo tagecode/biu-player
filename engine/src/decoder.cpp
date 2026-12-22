@@ -24,6 +24,16 @@ extern "C" {
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
+
 namespace biu {
 
 namespace {
@@ -75,6 +85,27 @@ std::string codecName(enum AVCodecID id) {
   return (c && c->name) ? c->name : "unknown";
 }
 
+// The engine receives paths as UTF-8 JSON strings. On Windows the CRT's
+// fopen() interprets narrow paths in the process ANSI code page, so a UTF-8
+// path containing non-ASCII characters (e.g. Chinese file names) would fail
+// with ENOENT. Convert to UTF-16 and use the wide-character variant there.
+std::FILE* openFileForRead(const std::string& path) {
+#ifdef _WIN32
+  const int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(),
+                                         static_cast<int>(path.size()), nullptr, 0);
+  if (length <= 0) {
+    errno = EINVAL;
+    return nullptr;
+  }
+  std::wstring wide(static_cast<size_t>(length), L'\0');
+  MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path.data(), static_cast<int>(path.size()),
+                      wide.data(), length);
+  return _wfopen(wide.c_str(), L"rb");
+#else
+  return std::fopen(path.c_str(), "rb");
+#endif
+}
+
 }  // namespace
 
 Decoder::~Decoder() { closeResources(); }
@@ -102,7 +133,7 @@ std::unique_ptr<Decoder> Decoder::open(const std::string& path, DecodeError* err
   std::vector<unsigned char> probeBuffer(static_cast<size_t>(kProbeBytes) + AVPROBE_PADDING_SIZE, 0);
   size_t probeBytes = 0;
   {
-    std::FILE* file = std::fopen(path.c_str(), "rb");
+    std::FILE* file = openFileForRead(path);
     if (!file) {
       const int e = errno;
       setError(error, e == ENOENT || e == ENOTDIR ? "fileNotFound" : "readError",
