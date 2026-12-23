@@ -6,7 +6,7 @@
 
 发布负责人确认以下条件全部满足：
 
-- `main` 上最近一次 `CI / quality` 通过（格式化、lint、i18n、网络/依赖/许可证审计、typecheck、单测+覆盖率、构建、E2E）。
+- `main` 上最近一次 `CI / quality` 与 `CI / windows-unit` 通过（格式化、lint、i18n、网络/依赖/许可证审计、typecheck、单测+覆盖率、构建、E2E，以及 Windows 单元测试）。
 - 版本号、变更日志与发布说明已就绪：`package.json#version`、`CHANGELOG.md`、`docs/ReleaseNotes-<version>.md`。
 - 静态音频引擎和打包配置通过 `docs/BuildGuide.md` 的验证矩阵。真实声卡、托盘、文件关联等仅本地能验证的项目按 [SecurityAudit.md](SecurityAudit.md)、[TestPlan.md](TestPlan.md) 与本文第 4 节补做冒烟。
 - 发布提交、标签创建者、仓库写权限受保护；GitHub 的 Actions 权限允许本工作流申请 `contents: write`、`id-token: write`、`attestations: write`。
