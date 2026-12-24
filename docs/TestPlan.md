@@ -21,9 +21,9 @@
 - E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
 - 本机独占自动化：真实 CoreAudio 非默认输出设备切换与重启恢复、原生窗口置顶/透明度/尺寸状态、DMG 校验/挂载/启动各 1 项通过（`pnpm run test:local` / `pnpm run test:local:dmg`，macOS x64）。
 
-Windows 10 x64 本机基线（2026-12-24，含本轮收口修复；图标资产测试新增前）：
+Windows 10 x64 基线（2026-12-24，含本轮收口修复；本地手工基线，图标资产测试由 windows-unit CI 覆盖）：
 
-- Vitest：27 个文件、143 项通过、1 项跳过。
+- Vitest（`windows-unit` CI）：28 个文件（27 通过、1 跳过）、147 项（143 通过、4 跳过）。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
 - 开发构建 E2E：33 项通过。
 - 打包产物 E2E：`BIU_E2E_EXECUTABLE=dist/win-unpacked/biu-player.exe` 下 33 项通过；静态引擎为 FFmpeg 7.1.1，无额外 FFmpeg DLL。
