@@ -4,10 +4,6 @@
 
 ## [Unreleased]
 
-### Changed
-
-- 应用图标更新为宋韵「音」印：纸本圆角方砖、墨绿圆盘、朱砂「音」与青瓷/金色声纹；补齐 macOS `icns`、Windows `ico`、Linux `png` 与菜单栏模板资产，替换 Electron 默认图标。
-
 ## [0.1.0] - 2026-12-24
 
 首个可用版本，对应 MVP 范围（53 项 P0）。
@@ -37,6 +33,7 @@
 
 ### Changed
 
+- 应用图标更新为宋韵「音」印：纸本圆角方砖、墨绿圆盘、朱砂「音」与青瓷/金色声纹；补齐 macOS `icns`、Windows `ico`、Linux `png` 与菜单栏模板资产，替换 Electron 默认图标。
 - Windows 便携包只保留当前平台的 `better-sqlite3` 原生二进制，去掉其余预编译文件和仅编译期源码，本地重建的 zip 为 148,755,670 字节。
 - CI 增加 `windows-unit`，在 `windows-latest` 上运行单元测试。
 
