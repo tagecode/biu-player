@@ -4,18 +4,7 @@
 
 ## [Unreleased]
 
-### Fixed
-
-- Windows 上损坏的 `library.db` 会在隔离前关闭 SQLite 句柄，避免文件仍被占用时无法重命名，启动失败。
-- Windows 排除目录会把 8.3 短路径和长路径视为同一位置，扫描不再把已排除文件夹里的曲目重新入库。
-- Windows 音频引擎可打开含非 ASCII 字符的路径。
-
-### Changed
-
-- Windows 便携包只保留当前平台的 `better-sqlite3` 原生二进制，去掉其余预编译文件和仅编译期源码，本地重建的 zip 为 148,755,670 字节。
-- CI 增加 `windows-unit`，在 `windows-latest` 上运行单元测试。
-
-## [0.1.0] - 2026-12-21
+## [0.1.0] - 2026-12-24
 
 首个可用版本，对应 MVP 范围（53 项 P0）。
 
@@ -38,6 +27,14 @@
 - 启动时可识别不含版本号的数据库：结构匹配时自动补记版本，不兼容的旧版 `library.db` 会重命名为 `library.db.legacy-*` 后以新库启动，避免 `table tracks already exists` 启动失败。
 - 修复 `pnpm dev` 下界面空白：开发 CSP 放行 Vite/React Fast Refresh 的内联 preamble 与本机 HMR 连接；生产 CSP 保持严格。
 - 把 SQLite 关闭推迟到所有渲染窗口关闭后的 `will-quit`，避免退出过程中仍在进行的曲库 IPC 调用报 `The database connection is not open`。
+- Windows 上损坏的 `library.db` 会在隔离前关闭 SQLite 句柄，避免文件仍被占用时无法重命名，启动失败。
+- Windows 排除目录会把 8.3 短路径和长路径视为同一位置，扫描不再把已排除文件夹里的曲目重新入库。
+- Windows 音频引擎可打开含非 ASCII 字符的路径。
+
+### Changed
+
+- Windows 便携包只保留当前平台的 `better-sqlite3` 原生二进制，去掉其余预编译文件和仅编译期源码，本地重建的 zip 为 148,755,670 字节。
+- CI 增加 `windows-unit`，在 `windows-latest` 上运行单元测试。
 
 ### Security
 
