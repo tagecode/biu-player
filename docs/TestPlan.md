@@ -4,14 +4,15 @@
 
 ## 1. 测试分层与当前基线
 
-| 层级                | 工具                  | 命令                 | 当前覆盖重点                                                                                                                                              |
-| ------------------- | --------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 引擎单元/冒烟       | CTest / Python e2e    | `pnpm test:engine`   | 解码单元、协议、null 输出、列设备/切设备、损坏文件处理、退出与恢复                                                                                        |
-| 主进程/共享逻辑单元 | Vitest                | `pnpm test:unit`     | 配置归一化、路径边界、目录解析、SQLite 迁移/隔离、曲库/播放列表/队列仓储、播放状态机、引擎客户端、LRC 解析、编码识别、IPC 校验、网络守卫、许可证/网络审计 |
-| 覆盖率门槛          | Vitest + V8 coverage  | `pnpm test:coverage` | 核心逻辑整体阈值 60；关键模块行覆盖 80（`vitest.config.mts`）                                                                                             |
-| 桌面 E2E            | Playwright + Electron | `pnpm test:e2e`      | 真实 Electron 窗口、IPC、SQLite、引擎子进程、无头音频（null 后端）、虚拟滚动与本地文件                                                                    |
-| 性能基准            | Playwright + Electron | `pnpm run benchmark` | 打包产物启动、空闲/播放内存、搜索、十万曲库滚动、播放 CPU、一万文件扫描；可选十万文件扫描（`BIU_SCAN_FILES`）；原始 JSON 写入 `docs/benchmarks/`          |
-| 长稳测试            | Playwright + Electron | `pnpm run soak`      | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.jsonl`（采样）与结束后 `.json`（汇总）            |
+| 层级                | 工具                  | 命令                                              | 当前覆盖重点                                                                                                                                              |
+| ------------------- | --------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 引擎单元/冒烟       | CTest / Python e2e    | `pnpm test:engine`                                | 解码单元、协议、null 输出、列设备/切设备、损坏文件处理、退出与恢复                                                                                        |
+| 主进程/共享逻辑单元 | Vitest                | `pnpm test:unit`                                  | 配置归一化、路径边界、目录解析、SQLite 迁移/隔离、曲库/播放列表/队列仓储、播放状态机、引擎客户端、LRC 解析、编码识别、IPC 校验、网络守卫、许可证/网络审计 |
+| 覆盖率门槛          | Vitest + V8 coverage  | `pnpm test:coverage`                              | 核心逻辑整体阈值 60；关键模块行覆盖 80（`vitest.config.mts`）                                                                                             |
+| 桌面 E2E            | Playwright + Electron | `pnpm test:e2e`                                   | 真实 Electron 窗口、IPC、SQLite、引擎子进程、无头音频（null 后端）、虚拟滚动与本地文件                                                                    |
+| 性能基准            | Playwright + Electron | `pnpm run benchmark`                              | 打包产物启动、空闲/播放内存、搜索、十万曲库滚动、播放 CPU、一万文件扫描；可选十万文件扫描（`BIU_SCAN_FILES`）；原始 JSON 写入 `docs/benchmarks/`          |
+| 长稳测试            | Playwright + Electron | `pnpm run soak`                                   | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.jsonl`（采样）与结束后 `.json`（汇总）            |
+| 本机独占自动化      | Playwright + Electron | `pnpm run test:local` / `pnpm run test:local:dmg` | 真实 CoreAudio 非默认设备切换与重启恢复、原生窗口置顶/透明度/尺寸恢复、macOS DMG 校验/挂载/启动；不进入 CI                                                |
 
 最近一次本地基线（macOS，2026-12-21）：
 
@@ -43,6 +44,17 @@ E2E 启动方式见 [helpers.ts](../tests/e2e/helpers.ts)：
 - LRC 夹具在测试内写出 UTF-8 文本；十万曲库夹具由 `seedLibrary()` 直接向测试库写入 100,000 行，保证规模测试可重复。
 - 默认设置 `BIU_AUDIO_NULL=1`，走引擎 null 输出，使播放、暂停、seek、切歌、队列和歌词测试不依赖真实声卡。
 - CI/Linux 下通过 `BIU_E2E_NO_SANDBOX=1` 启动无头 Electron，并由 `xvfb-run -a` 提供显示。
+
+### 本机独占自动化
+
+`tests/local/` 使用独立的 `playwright.local.config.ts`，不进入 CI；它们需要真实桌面会话，部分场景还依赖本机声卡或当前架构的 DMG。
+
+| 命令                      | 测试文件                                                 | 前置与覆盖                                                                                                                                                                                                                     |
+| ------------------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pnpm run test:local`     | `tests/local/core-audio.spec.ts`、`window-state.spec.ts` | 先构建引擎与 Electron；macOS 上关闭 null 后端，选一个非默认 CoreAudio 设备播放 WAV 并验证重启后仍选中；验证 `alwaysOnTop`、透明度、原生窗口 bounds 持久化。没有非默认输出设备时 CoreAudio 用例跳过；Linux 跳过透明度相关用例。 |
+| `pnpm run test:local:dmg` | `tests/local/macos-dmg.spec.ts`                          | 先执行 `build:mac`；对 `dist/BiuPlayer_<version>_mac_<arch>.dmg` 做 `hdiutil verify`，挂载为只读卷、从卷内 `.app` 启动并确认 `app-shell` 和版本，最后卸载。可通过 `BIU_DMG_PATH` 指定已下载的 release DMG。                    |
+
+真实声卡热插拔、多显示器/系统缩放、Gatekeeper 首次打开弹窗、Windows 与 Linux 实机测试仍属于人工 RC，不由本目录替代。
 
 ## 3. 核心 E2E 场景矩阵
 
@@ -149,6 +161,8 @@ pnpm test:unit
 pnpm test:coverage
 pnpm run build
 pnpm test:e2e
+pnpm run test:local
+pnpm run test:local:dmg
 ```
 
 单场景复现：
@@ -160,6 +174,6 @@ pnpm exec playwright test tests/e2e/core-smoke.spec.ts --repeat-each 3
 
 ## 6. 已知不在自动化范围
 
-- 真实声卡的 CoreAudio / WASAPI / ALSA 输出、独占模式、位完美与 DoP 属于 T1-04/T3-04 的硬件验收，不在 null 后端 E2E 中。
+- 真实声卡的 CoreAudio / WASAPI / ALSA 输出、热插拔回退、独占模式、位完美与 DoP 属于 T1-04/T3-04 的硬件验收；macOS 非默认 CoreAudio 设备切换与重启恢复由 `pnpm run test:local` 在本机覆盖，但不进入 CI，物理声卡与热插拔仍需人工。
 - Windows/Linux 的真实安装包、系统托盘和桌面集成在 T3-07/T3-09 手工验证。
 - 8 小时稳定性测试由 `tests/benchmark/soak.spec.ts` 启动（默认 28,800 秒），三平台性能基准在 T3-04/T3-07 归档原始数据；当前本地已完成 macOS x64 的打包产物采样与 8 小时长稳，未测平台/真实声卡输出在 [Performance.md](Performance.md) 中明确标注。
