@@ -28,7 +28,7 @@ Windows 10 x64 本机基线（2026-12-24，含本轮收口修复）：
 - 开发构建 E2E：33 项通过。
 - 打包产物 E2E：`BIU_E2E_EXECUTABLE=dist/win-unpacked/biu-player.exe` 下 33 项通过；静态引擎为 FFmpeg 7.1.1，无额外 FFmpeg DLL。
 - 打包冒烟：损坏 `library.db` 会隔离为 `library.db.corrupt-*` 并以新库启动；中文路径 `夜曲.wav` 可扫描并进入 `playing`。
-- Windows 安装器验证：GitHub Actions `windows-installer` 对 NSIS 安装/升级/卸载、文件关联、开机启动、portable zip 与 `--hidden` 启动执行 178 项检查，run `50824887062` 通过（最终 tag 代码 `81f3f6c`）。
+- Windows 安装器验证：GitHub Actions `windows-installer` 对 NSIS 安装/升级/卸载、文件关联、开机启动、portable zip 与 `--hidden` 启动执行 178 项检查，run `51513134462` 通过（最终 tag 代码 `903739f`）。
 - 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳已通过（480 样本、28,800 秒、结束仍 `playing`、内存无增长，见 Performance.md §5）；三平台复测与真实声卡人工 RC 见 T3-04/T3-07 记录。
 - 十万文件扫描（F-LIB-02）：开发构建下 100,000 文件全部入库、耗时 33.19s、errors=0，暂停 302ms，最大 rAF 间隔 87.9ms；原始数据见 [scan-100000-darwin-x64.json](benchmarks/scan-100000-darwin-x64.json)、说明见 [Performance.md](Performance.md)。
 - 证据边界：当前性能与 8 小时长稳仅有 macOS x64（null 音频后端）数据；M0 出口要求的“三平台各播放一首无损”、Mvp §6.3 的 NFR-01 三平台 10 次中位数、Windows/Linux/Apple Silicon 指标与真实声卡路径均未归档，仍需 T3-09 人工 RC 补齐。仓库中没有独立 M0 出口报告。
