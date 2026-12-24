@@ -140,7 +140,7 @@ macOS `footprint` 把引擎子进程也计入主进程树；引擎自身 RSS 约
 - NFR-01 的“10 次取中位数”未完成；本次只采集了单次代表性样本。
 - 8 小时长稳已通过（见 §5）；24 小时长稳属于 M2。
 - 10 万文件扫描为开发构建、且与 8 小时 soak 并行采样；尚未用打包产物在安静环境复测。
-- Windows 包体为本机 2026-12-24 重建：便携 zip 148,755,670 字节，NSIS 117,321,197 字节，均低于 150MB。该 zip 已去掉非当前平台的 `better-sqlite3` 预编译文件。最终 GitHub Release（run `51513102764`，tag `v0.1.0`）的 Windows zip 为 148,755,085 字节、NSIS 为 117,320,230 字节。Linux AppImage/deb/rpm 仍未在本机产出（仅在 CI 打包与冒烟）。
+- Windows 包体为本机 2026-12-24 重建：便携 zip 148,755,670 字节，NSIS 117,321,197 字节，均低于 150MB。该 zip 已去掉非当前平台的 `better-sqlite3` 预编译文件。最终 GitHub Release（run `51610831355`，tag `v0.1.0` @ `4cb169c`）的 Windows zip 为 149,043,991 字节、NSIS 为 117,660,272 字节。Linux AppImage/deb/rpm 仍未在本机产出（仅在 CI 打包与冒烟）。
 - 曲线对比与设备差异应以 `docs/benchmarks/` 的原始 JSON 为准，不要只引用本文件的汇总值。
 
 ## 7. T2-16 阶段性采样（历史）
