@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 应用图标更新为宋韵「音」印：纸本圆角方砖、墨绿圆盘、朱砂「音」与青瓷/金色声纹；补齐 macOS `icns`、Windows `ico`、Linux `png` 与菜单栏模板资产，替换 Electron 默认图标。
+
 ## [0.1.0] - 2026-12-24
 
 首个可用版本，对应 MVP 范围（53 项 P0）。

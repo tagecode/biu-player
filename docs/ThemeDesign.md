@@ -66,6 +66,13 @@
 - 图标统一使用 `lucide-react`，常规 12–18px；播放/暂停等关键图标可填充当前色，线条保持细。
 - 标题栏 44px 高，左侧品牌区、右侧窗口操作；可拖动区域使用 `app-drag`，所有按钮使用 `app-no-drag`。
 
+### 应用图标
+
+- 母版为 `build/icon.svg`（1024 画布）：纸本圆角方砖叠墨绿圆盘，圆盘中央为朱砂「音」印，右上三道由青瓷过渡到金色的弧形声纹。它沿用 §2 的纸本、墨色、朱砂、青瓷与金色，不使用第三方图片或运行时字体。
+- 「音」字形轮廓取自 Noto Serif CJK SC Black（SIL OFL 1.1），已转为矢量路径；运行时不依赖该字体。
+- 平台资产：macOS `build/icon.icns`（16–1024 全套）；Windows `build/icon.ico`（16–256 七档）；Linux `build/icon.png`（512）。应用窗口与托盘默认图标为 `resources/icon.png`；macOS 菜单栏使用单色模板 `resources/trayTemplate.png` / `resources/trayTemplate@2x.png`（18/36）。
+- 编辑图标时应从 SVG 母版重新导出全部尺寸，并检查 16–32px 下「音」印轮廓与圆盘边缘仍可辨识；不要直接编辑二进制图标文件。
+
 ## 5. 布局与密度
 
 - 默认窗口 1180×780；最小 640×520。

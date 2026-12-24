@@ -85,7 +85,7 @@ export function createMainWindow(
     title: APP_DISPLAY_NAME,
     backgroundColor: windowBackgroundColor(config.theme),
     autoHideMenuBar: true,
-    icon: process.platform === 'linux' ? icon : undefined,
+    icon: process.platform === 'darwin' ? undefined : icon,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: true,

@@ -53,6 +53,17 @@ files are included by electron-builder with the packaged application. The
 project's production npm dependencies retain their respective licenses; the
 `pnpm-lock.yaml` file records exactly which versions are used.
 
+## Brand assets
+
+- The BiuPlayer application icon in `build/icon.svg` and its generated platform
+  exports are original artwork for this project. The 「音」 glyph outline was
+  converted from Noto Serif CJK SC Black, copyright © 2017–2024 Adobe
+  (<http://www.adobe.com/>). Noto is a trademark of Google Inc. The font
+  software itself is not redistributed.
+- Noto Serif CJK SC Black is licensed under the SIL Open Font License,
+  Version 1.1. License text: `licenses/noto-serif-cjk.OFL`; upstream:
+  <https://github.com/notofonts/noto-cjk>.
+
 This file is a notice and build record, not legal advice. The authoritative
 license text for each component is the license shipped with that component's
 source or package.

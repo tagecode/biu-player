@@ -37,6 +37,7 @@ import { registerIpcHandlers } from './ipc/register'
 import { configureSessionSecurity } from './security/session'
 import { installOfflineSwitches } from './security/network-guard'
 import { createMainWindow } from './window'
+import iconPath from '../../resources/icon.png?asset'
 
 let database: DatabaseService | null = null
 let configStore: ConfigStore | null = null
@@ -231,6 +232,9 @@ app.whenReady().then(() => {
 
   try {
     app.setAppUserModelId('com.biuplayer.app')
+    if (process.platform === 'darwin' && !app.isPackaged) {
+      app.dock?.setIcon(iconPath)
+    }
     configureSessionSecurity()
     initializeLogging(appPaths)
 
