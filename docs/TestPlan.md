@@ -14,11 +14,12 @@
 | 长稳测试            | Playwright + Electron | `pnpm run soak`                                   | 20,000 曲库 + 30 秒 WAV、单曲循环；默认 8 小时、60 秒采样；输出 `docs/benchmarks/soak-<platform>-<arch>.jsonl`（采样）与结束后 `.json`（汇总）            |
 | 本机独占自动化      | Playwright + Electron | `pnpm run test:local` / `pnpm run test:local:dmg` | 真实 CoreAudio 非默认设备切换与重启恢复、原生窗口置顶/透明度/尺寸恢复、macOS DMG 校验/挂载/启动；不进入 CI                                                |
 
-最近一次本地基线（macOS，2026-12-21）：
+最近一次本地基线（macOS，2026-12-24）：
 
-- Vitest：26 个文件、139 项通过；核心逻辑整体 86.69% statements / 88.15% lines。
+- Vitest：27 个文件、144 项通过；核心逻辑整体 86.66% statements / 88.16% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
 - E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
+- 本机独占自动化：真实 CoreAudio 非默认输出设备切换与重启恢复、原生窗口置顶/透明度/尺寸状态、DMG 校验/挂载/启动各 1 项通过（`pnpm run test:local` / `pnpm run test:local:dmg`，macOS x64）。
 
 Windows 10 x64 本机基线（2026-12-24，含本轮收口修复）：
 
