@@ -17,9 +17,9 @@
 
 | 项目               | 结果                                                                                                                                 | 证据                                                                                                               |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| 单元测试           | macOS 基线 26 个文件、139 项通过；Windows 本机 27 个文件、143 项通过、1 项跳过                                                       | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`；Windows 本机与待合入的 `windows-unit`                      |
+| 单元测试           | macOS 基线 26 个文件、139 项通过；Windows 本机 27 个文件、143 项通过、1 项跳过                                                       | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`；Windows 本机与待合入的 `windows-unit`                       |
 | 覆盖率             | 语句 86.69%，行 88.15%；关键模块门槛 80%                                                                                             | `coverage-report` artifact                                                                                         |
-| E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）；Windows 开发构建与本机打包产物各 33 项通过                                               | `pnpm exec playwright test`；`tests/e2e`；打包复测设置 `BIU_E2E_EXECUTABLE`                                       |
+| E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）；Windows 开发构建与本机打包产物各 33 项通过                                               | `pnpm exec playwright test`；`tests/e2e`；打包复测设置 `BIU_E2E_EXECUTABLE`                                        |
 | 引擎测试           | ctest 2/2 通过（decoder 72 检查 + 端到端）                                                                                           | `pnpm run test:engine`                                                                                             |
 | Windows 安装器验证 | 178 项检查通过                                                                                                                       | `.github/workflows/windows-installer.yml`；main run `50824887062`（`81f3f6c`，最终 tag 代码）                      |
 | Release dry-run    | 四平台构建成功；artifact-isolation 修复后 mac 各 job 只发布本架构 DMG；非 tag 时 release job 跳过                                    | `.github/workflows/release.yml`；main run `50690511952`；artifact-isolation run `50717796913`                      |
@@ -56,11 +56,11 @@
 | F-PL-06   | 搜索过滤       | 通过   | `playlist-scale.spec.ts`、拼音搜索单测                                                                                                                                                    |
 | F-PL-08   | 播放队列       | 通过   | `queue.spec.ts`、`playback-service.test.ts`                                                                                                                                               |
 | F-PL-11   | 大列表性能     | 通过   | `library-virtualization.spec.ts`（10 万）、`playlist-scale.spec.ts`（1 万）、`performance.spec.ts`                                                                                        |
-| F-LIB-01  | 添加音乐文件夹 | 通过   | `library-scan.spec.ts`（排除目录/隐藏文件）、`scanner-paths.test.ts`（含 Windows 8.3 短路径与长路径视为同一排除目录）                                                                   |
+| F-LIB-01  | 添加音乐文件夹 | 通过   | `library-scan.spec.ts`（排除目录/隐藏文件）、`scanner-paths.test.ts`（含 Windows 8.3 短路径与长路径视为同一排除目录）                                                                     |
 | F-LIB-02  | 扫描与增量     | 通过   | 10 万文件扫描 33.19s、errors=0；`library-scan-controls.spec.ts` 覆盖暂停/取消；原始数据 `scan-100000-darwin-x64.json`                                                                     |
 | F-LIB-04  | 库视图         | 通过   | `library-repository.test.ts` 覆盖专辑/艺术家/流派/年代/文件夹分组与排序；曲库 E2E                                                                                                         |
 | F-LIB-06  | 搜索           | 通过   | 10 万曲库搜索 31.9–75.1ms（`Performance.md`）；`library-virtualization.spec.ts`                                                                                                           |
-| F-LIB-11  | 数据库         | 通过   | `database.test.ts`（版本化迁移/备份/恢复）、WAL；Windows 损坏库会先关闭句柄再隔离为 `library.db.corrupt-*`                                                                               |
+| F-LIB-11  | 数据库         | 通过   | `database.test.ts`（版本化迁移/备份/恢复）、WAL；Windows 损坏库会先关闭句柄再隔离为 `library.db.corrupt-*`                                                                                |
 | F-TAG-01  | 读取标签       | 通过   | `metadata.test.ts`（ID3/FLAC/OGG/MP4/WAV 等）、引擎测试                                                                                                                                   |
 | F-LRC-01  | LRC 解析       | 通过   | `lyrics.test.ts`（增强格式/多时间标签/offset）                                                                                                                                            |
 | F-LRC-03  | 同名歌词       | 通过   | `lyrics.test.ts`（GBK/Big5/UTF-8、同名 `.lrc`）                                                                                                                                           |
@@ -83,7 +83,7 @@
 | F-I18N-01 | 多语言         | 通过   | `locales.test.ts`、`i18n.spec.ts`、`check-i18n` 与 `i18n-scan.test.ts`                                                                                                                    |
 | F-NET-04  | 隐私保证       | 通过   | `network-security.spec.ts`、`network-guard.test.ts`、`audit:network`                                                                                                                      |
 | F-REL-01  | CI 构建矩阵    | 通过   | `.github/workflows/release.yml`；dry-run `50717796913` 与最终 release run `50824838257` 四平台构建成功                                                                                    |
-| F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）；本机重建 zip **148,755,670 字节**，低于 150MB。Draft 中旧 zip 仍为 158,735,502 字节，待重建 tag 后替换 |
+| F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）；本机重建 zip **148,755,670 字节**，低于 150MB。Draft 中旧 zip 仍为 158,735,502 字节，待重建 tag 后替换                   |
 | F-REL-03  | Windows 安装版 | 通过   | 178 项检查覆盖安装/升级/卸载、文件关联、开机启动与清理                                                                                                                                    |
 | F-REL-04  | macOS 分发包   | 通过   | 最终 release 产出 Intel/Apple Silicon dmg；产物隔离后两份单架构 DMG 均 `hdiutil verify` 通过；`UserGuide.md` 未签名/去隔离说明                                                            |
 | F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（最终 release 产物 run `50829541013`）                                                                        |
@@ -93,7 +93,7 @@
 | F-REL-10  | CI 质量门      | 通过   | PR quality 通过；分支保护必需检查已启用                                                                                                                                                   |
 | F-QA-01   | 日志           | 通过   | `diagnostics.test.ts`、`diagnostics.spec.ts`（分级/轮转/导出/脱敏）                                                                                                                       |
 | F-QA-02   | 崩溃处理       | 通过   | `crash-tracker.test.ts`、启动提示与诊断导出                                                                                                                                               |
-| F-QA-03   | 单元测试       | 通过   | macOS 基线 139 项；Windows 本机 143 项通过、1 项跳过；覆盖率门槛已配置并入 CI                                                                                                           |
+| F-QA-03   | 单元测试       | 通过   | macOS 基线 139 项；Windows 本机 143 项通过、1 项跳过；覆盖率门槛已配置并入 CI                                                                                                             |
 | F-QA-08   | 文档           | 通过   | README、BuildGuide、UserGuide、ThemeDesign、Roadmap、Licenses、Troubleshooting、TestPlan                                                                                                  |
 | F-QA-10   | 桌面安全基线   | 通过   | `session-security.test.ts`、`external.test.ts`、`ipc-validation.test.ts`、CSP/网络审计                                                                                                    |
 
