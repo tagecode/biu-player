@@ -54,11 +54,14 @@ extraResources:
     to: licenses/chardet.LICENSE
   - from: licenses/fflate.LICENSE
     to: licenses/fflate.LICENSE
+  - from: licenses/noto-serif-cjk.OFL
+    to: licenses/noto-serif-cjk.OFL
   - from: licenses/ffmpeg
     to: licenses/ffmpeg
 
 win:
   executableName: biu-player
+  icon: build/icon.ico
   extraFiles:
     - from: build/portable.flag
       to: portable.flag
@@ -83,6 +86,7 @@ nsis:
 
 mac:
   executableName: BiuPlayer
+  icon: build/icon.icns
   category: public.app-category.music
   target:
     - target: dmg
@@ -98,6 +102,7 @@ dmg:
 
 linux:
   executableName: biu-player
+  icon: build/icon.png
   category: AudioVideo
   synopsis: 本地优先的宋式美学无损音乐播放器
   maintainer: BiuPlayer contributors <biuplayer@users.noreply.github.com>

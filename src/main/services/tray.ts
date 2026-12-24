@@ -1,6 +1,7 @@
 import { Menu, Tray, nativeImage, type MenuItemConstructorOptions } from 'electron'
 import log from 'electron-log/main'
 import iconPath from '../../../resources/icon.png?asset'
+import trayTemplatePath from '../../../resources/trayTemplate.png?asset'
 import type { Language } from '@shared/types'
 import { APP_DISPLAY_NAME } from './app-paths'
 import type { ConfigStore } from './config-store'
@@ -55,9 +56,12 @@ export class TrayService {
   private offPlayback?: () => void
 
   constructor(private readonly deps: TrayServiceDeps) {
-    let image = nativeImage.createFromPath(iconPath)
-    image = image.resize({ width: 18, height: 18 })
-    if (process.platform === 'darwin') {
+    const isMac = process.platform === 'darwin'
+    let image = nativeImage.createFromPath(isMac ? trayTemplatePath : iconPath)
+    if (!isMac) {
+      image = image.resize({ width: 18, height: 18 })
+    }
+    if (isMac) {
       image.setTemplateImage(true)
     }
 

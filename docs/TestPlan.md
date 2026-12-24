@@ -16,12 +16,12 @@
 
 最近一次本地基线（macOS，2026-12-24）：
 
-- Vitest：27 个文件、144 项通过；核心逻辑整体 86.66% statements / 88.16% lines。
+- Vitest：28 个文件、147 项通过；核心逻辑整体 86.59% statements / 88.08% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
 - E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
 - 本机独占自动化：真实 CoreAudio 非默认输出设备切换与重启恢复、原生窗口置顶/透明度/尺寸状态、DMG 校验/挂载/启动各 1 项通过（`pnpm run test:local` / `pnpm run test:local:dmg`，macOS x64）。
 
-Windows 10 x64 本机基线（2026-12-24，含本轮收口修复）：
+Windows 10 x64 本机基线（2026-12-24，含本轮收口修复；图标资产测试新增前）：
 
 - Vitest：27 个文件、143 项通过、1 项跳过。
 - 引擎：`engine/build` 下 CTest 2/2 通过。

@@ -45,9 +45,9 @@ pnpm run audit:licenses
 
 ## 4. 应用内展示
 
-- “设置 → 关于”展示版本、运行时版本、许可清单（Electron/Chromium/Node/React/Zustand/Radix/Tailwind/lucide-react/FFmpeg/miniaudio/nlohmann/chardet/better-sqlite3/music-metadata/pinyin-pro/electron-log/fflate）与项目说明。
+- “设置 → 关于”展示版本、运行时版本、许可清单（Electron/Chromium/Node/React/Zustand/Radix/Tailwind/lucide-react/FFmpeg/miniaudio/nlohmann/chardet/better-sqlite3/music-metadata/pinyin-pro/electron-log/fflate/Noto Serif CJK SC）与项目说明。
 - 安装包根目录包含 `LICENSE`、`THIRD_PARTY_NOTICES.md` 和 `licenses/`；`electron-builder.yml` 的 `extraResources` 负责把这些文件放入 `resources/`（Windows/Linux）或 `Contents/Resources/`（macOS）。
-- 内置主题不包含第三方字体/图片，纹理由 CSS 生成；无需额外字体许可。
+- 内置主题不包含第三方字体/图片，纹理由 CSS 生成；应用图标中的「音」字形轮廓来自 Noto Serif CJK SC Black（SIL OFL 1.1，已转为矢量路径），字体软件本身不随应用分发；其余图标资产为本项目设计。
 
 ## 5. 更新流程
 

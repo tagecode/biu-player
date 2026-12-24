@@ -211,7 +211,8 @@ const OPEN_SOURCE_LICENSES: Array<{ name: string; license: string }> = [
   { name: 'music-metadata', license: 'MIT' },
   { name: 'pinyin-pro', license: 'MIT' },
   { name: 'electron-log', license: 'MIT' },
-  { name: 'fflate', license: 'MIT' }
+  { name: 'fflate', license: 'MIT' },
+  { name: 'Noto Serif CJK SC', license: 'OFL-1.1' }
 ]
 
 export default function SettingsDialog(): React.JSX.Element {

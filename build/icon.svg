@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>BiuPlayer 博音音乐播放器图标</title>
+  <desc>墨轮音印：纸本、墨色圆盘、朱砂“音”印与青瓷金色声纹。</desc>
+  <!-- 音字形轮廓取自 Noto Serif CJK SC Black（SIL Open Font License 1.1），已转为路径。 -->
+  <defs>
+    <linearGradient id="paper" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fcf7ec"/>
+      <stop offset="0.52" stop-color="#f2e8d5"/>
+      <stop offset="1" stop-color="#e3d6bd"/>
+    </linearGradient>
+    <linearGradient id="night" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26312b"/>
+      <stop offset="0.55" stop-color="#18211b"/>
+      <stop offset="1" stop-color="#0e1410"/>
+    </linearGradient>
+    <radialGradient id="disc" cx="0.36" cy="0.28" r="0.9">
+      <stop offset="0" stop-color="#37463c"/>
+      <stop offset="0.5" stop-color="#202c24"/>
+      <stop offset="1" stop-color="#101711"/>
+    </radialGradient>
+    <radialGradient id="moon" cx="0.35" cy="0.25" r="0.9">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="0.55" stop-color="#f0e4cc"/>
+      <stop offset="1" stop-color="#d8c8a8"/>
+    </radialGradient>
+    <linearGradient id="seal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ad4a37"/>
+      <stop offset="0.52" stop-color="#9a382a"/>
+      <stop offset="1" stop-color="#7d281f"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#d6bd86"/>
+      <stop offset="1" stop-color="#b18d4d"/>
+    </linearGradient>
+    <radialGradient id="paperTint" cx="0.9" cy="0.9" r="0.55">
+      <stop offset="0" stop-color="#6c8a75" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#6c8a75" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="nightTint" cx="0.85" cy="0.85" r="0.55">
+      <stop offset="0" stop-color="#6c8a75" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#6c8a75" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="tileShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="22" stdDeviation="26" flood-color="#1e1d15" flood-opacity="0.28"/>
+    </filter>
+    <filter id="discShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feDropShadow dx="0" dy="16" stdDeviation="22" flood-color="#1a1d15" flood-opacity="0.35"/>
+    </filter>
+    <filter id="sealShadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#0f0f0a" flood-opacity="0.35"/>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" seed="7" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="gray"/>
+      <feComponentTransfer in="gray" result="grain">
+        <feFuncA type="table" tableValues="0 0.085"/>
+      </feComponentTransfer>
+      <feComposite in="grain" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <filter id="discGrain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.55" numOctaves="2" seed="19" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="gray"/>
+      <feComponentTransfer in="gray" result="grain">
+        <feFuncA type="table" tableValues="0 0.035"/>
+      </feComponentTransfer>
+      <feComposite in="grain" in2="SourceGraphic" operator="in"/>
+    </filter>
+    <clipPath id="tileClip"><rect x="70" y="64" width="884" height="884" rx="196"/></clipPath>
+    <clipPath id="discClip"><circle cx="512" cy="492" r="260"/></clipPath>
+  </defs>
+
+  <g filter="url(#tileShadow)">
+    <rect x="70" y="64" width="884" height="884" rx="196" fill="url(#paper)"/>
+  </g>
+  <g clip-path="url(#tileClip)">
+    <rect x="70" y="64" width="884" height="884" rx="196" fill="url(#paperTint)"/>
+    <rect x="70" y="64" width="884" height="884" fill="#483b27" filter="url(#grain)" opacity="0.75"/>
+  </g>
+  <rect x="70" y="64" width="884" height="884" rx="196" fill="none" stroke="#3b3528" stroke-opacity="0.14" stroke-width="3"/>
+  <rect x="94" y="88" width="836" height="836" rx="176" fill="none" stroke="#ae8847" stroke-opacity="0.34" stroke-width="2"/>
+
+  <path d="M 588.10 134.00 A 366 366 0 0 1 876.00 530.26" fill="none" stroke="#6c8a75" stroke-opacity="0.55" stroke-width="5.2" stroke-linecap="round"/>
+<path d="M 581.86 163.34 A 336 336 0 0 1 846.16 527.12" fill="none" stroke="#ae8847" stroke-opacity="0.45" stroke-width="4.3" stroke-linecap="round"/>
+<path d="M 575.62 192.69 A 306 306 0 0 1 816.32 523.99" fill="none" stroke="#ae8847" stroke-opacity="0.35" stroke-width="3.4000000000000004" stroke-linecap="round"/>
+
+  <g filter="url(#discShadow)">
+    <circle cx="512" cy="492" r="260" fill="url(#disc)"/>
+  </g>
+  <circle cx="512" cy="492" r="260" fill="none" stroke="#c9ad74" stroke-opacity="0.78" stroke-width="3.2"/>
+  <circle cx="512" cy="492" r="248" fill="none" stroke="#c9ad74" stroke-opacity="0.12" stroke-width="1.4"/>
+  <g clip-path="url(#discClip)">
+    <rect x="252" y="232" width="520" height="520" fill="#152019" filter="url(#discGrain)" opacity="0.7"/>
+  </g>
+
+  <g filter="url(#sealShadow)" transform="rotate(-3.2 512 492)">
+    <rect x="396" y="376" width="232" height="232" rx="20" fill="url(#seal)"/>
+    <rect x="412" y="392" width="200" height="200" rx="10" fill="none" stroke="#f6e7d0" stroke-opacity="0.30" stroke-width="4"/>
+    <g transform="translate(512 493) scale(0.176) translate(-503 382.715)">
+      <path d="M798 -808 725 -713H524C605 -732 631 -867 401 -858L395 -853C417 -824 442 -776 447 -730C460 -721 473 -716 485 -713H82L90 -685H254C279 -634 300 -569 301 -505C414 -402 554 -611 289 -685H618C604 -622 580 -535 556 -474H38L46 -446H939C953 -446 965 -451 968 -462C917 -507 831 -573 831 -573L756 -474H575C643 -518 720 -577 766 -620C789 -618 800 -626 804 -638L650 -685H901C916 -685 927 -690 930 -701C881 -744 798 -808 798 -808ZM350 47V15H649V88H675C731 88 801 52 802 41V-291C824 -296 837 -306 844 -314L707 -420L638 -345H358L205 -404V93H226C287 93 350 61 350 47ZM649 -317V-181H350V-317ZM649 -13H350V-153H649Z" fill="#fff8ea"/>
+    </g>
+  </g>
+</svg>

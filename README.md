@@ -1,5 +1,7 @@
 # 博音音乐播放器 · BiuPlayer
 
+<p align="center"><img src="resources/icon.png" alt="BiuPlayer 图标" width="128" height="128"></p>
+
 一款本地优先、离线可用的宋式美学无损音乐播放器，目标是在现代桌面系统上延续千千静听的使用体验。
 
 - 技术栈：Electron + React + Vite + TypeScript + Tailwind CSS + 基于 Radix 的组件
