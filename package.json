@@ -26,6 +26,8 @@
     "test:unit": "vitest run",
     "test:unit:watch": "vitest",
     "test:e2e": "pnpm run build && playwright test",
+    "test:local": "pnpm run build:engine && pnpm run build && playwright test -c playwright.local.config.ts tests/local/core-audio.spec.ts tests/local/window-state.spec.ts",
+    "test:local:dmg": "pnpm run build:mac && playwright test -c playwright.local.config.ts tests/local/macos-dmg.spec.ts",
     "start": "electron-vite preview",
     "dev": "electron-vite dev",
     "build": "pnpm run typecheck && electron-vite build",

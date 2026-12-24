@@ -13,6 +13,11 @@ export interface RunningApp {
   userDataDir: string
 }
 
+export interface AppLaunchOptions {
+  /** Use the test-only null output backend. Defaults to true for deterministic CI. */
+  audioNull?: boolean
+}
+
 const require = createRequire(join(process.cwd(), 'package.json'))
 export const electronExecutable = require('electron') as string
 
@@ -20,7 +25,10 @@ export function makeUserDataDir(): string {
   return mkdtempSync(join(tmpdir(), 'biu-player-e2e-'))
 }
 
-export function createAppEnv(userDataDir: string): Record<string, string> {
+export function createAppEnv(
+  userDataDir: string,
+  options: AppLaunchOptions = {}
+): Record<string, string> {
   const env: Record<string, string> = {}
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined) env[key] = value
@@ -28,13 +36,20 @@ export function createAppEnv(userDataDir: string): Record<string, string> {
   delete env.ELECTRON_RUN_AS_NODE
   env.BIU_E2E = '1'
   env.BIU_USER_DATA_DIR = userDataDir
-  env.BIU_AUDIO_NULL = '1'
+  if (options.audioNull === false) {
+    delete env.BIU_AUDIO_NULL
+  } else {
+    env.BIU_AUDIO_NULL = '1'
+  }
   env.BIU_AUDIO_LOG = 'silent'
   return env
 }
 
-export async function launchApp(userDataDir: string): Promise<RunningApp> {
-  const env = createAppEnv(userDataDir)
+export async function launchApp(
+  userDataDir: string,
+  options: AppLaunchOptions = {}
+): Promise<RunningApp> {
+  const env = createAppEnv(userDataDir, options)
 
   const args: string[] = []
   if (process.env.BIU_E2E_NO_SANDBOX === '1') args.push('--no-sandbox')
