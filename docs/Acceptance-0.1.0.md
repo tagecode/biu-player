@@ -8,29 +8,29 @@
 
 - 主开发机：macOS x64（Intel，16 GB）；Node 24.21.0；pnpm 11.28.5；Electron 44.13.3。
 - Windows RC 机：Windows 10 x64（10.0.19045）；同一 Node/pnpm 基线。
-- 最终候选代码：`v0.1.0` tag（`903739f`），含 PR #21 Windows 收口修复与 PR #22 本地自动化测试。
-- 上一轮 `v0.1.0` tag（`81f3f6c`）已被本次重建替换：它包含 `536d15b` 之后的三个修复与发布产物隔离修复，但不含本轮 Windows 收口修复与本地自动化测试。
+- 最终候选代码：`v0.1.0` tag（`4cb169c`），含 PR #21 Windows 收口修复、PR #22 本地自动化测试、PR #25 宋式图标与 PR #26 Release Notes 更新。
+- `903739f` 是上一版候选（含 Windows 收口修复与本地自动化测试），已被 `4cb169c` 替换；最终 `v0.1.0` tag 新增宋式图标与发布说明。更早的 `81f3f6c` 为历史记录。
 - 密钥/签名：无 Apple Developer ID、无 Windows EV 证书；macOS 未签名、未公证。安装指引见 `docs/UserGuide.md`。
 
 ## 2. 自动化与构建证据
 
 | 项目               | 结果                                                                                                                                                    | 证据                                                                                                                  |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| 单元测试           | macOS 基线 27 个文件、144 项通过；Windows 本机 27 个文件、143 项通过、1 项跳过                                                                          | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`；Windows 本机与 `windows-unit`                                  |
-| 覆盖率             | 语句 86.66%，行 88.16%；关键模块门槛 80%                                                                                                                | `coverage-report` artifact；2026-12-24 本机覆盖率                                                                     |
+| 单元测试           | macOS 基线 28 个文件、147 项通过；Windows CI 28 个文件（27 通过、1 跳过）、147 项（143 通过、4 跳过）                                                   | `pnpm test:unit` / `pnpm test:coverage`；CI `quality`；Windows 本机与 `windows-unit`                                  |
+| 覆盖率             | 语句 86.59%，行 88.08%；关键模块门槛 80%                                                                                                                | `coverage-report` artifact；2026-12-24 本机覆盖率                                                                     |
 | E2E                | 33 项通过（22 个 spec，不含 `helpers.ts`）；Windows 开发构建与本机打包产物各 33 项通过                                                                  | `pnpm exec playwright test`；`tests/e2e`；打包复测设置 `BIU_E2E_EXECUTABLE`                                           |
 | 本机独占自动化     | macOS x64 三项通过：真实 CoreAudio 设备切换/重启恢复、原生窗口置顶/透明度/尺寸、DMG 校验/挂载/启动                                                      | `tests/local/core-audio.spec.ts`、`window-state.spec.ts`、`macos-dmg.spec.ts`；`pnpm run test:local`/`test:local:dmg` |
 | 引擎测试           | ctest 2/2 通过（decoder 72 检查 + 端到端）                                                                                                              | `pnpm run test:engine`                                                                                                |
-| Windows 安装器验证 | 178 项检查通过                                                                                                                                          | `.github/workflows/windows-installer.yml`；main run `51513134462`（`903739f`，最终 tag 代码）                         |
+| Windows 安装器验证 | 178 项检查通过                                                                                                                                          | `.github/workflows/windows-installer.yml`；final tag run `51610867788`（`4cb169c`）                                   |
 | Release dry-run    | 四平台构建成功；artifact-isolation 修复后 mac 各 job 只发布本架构 DMG；非 tag 时 release job 跳过                                                       | `.github/workflows/release.yml`；main run `50690511952`；artifact-isolation run `50717796913`                         |
 | macOS 产物校验     | dry-run 中各 mac artifact 仅含一个 DMG，x64/arm64 两个产物 `hdiutil verify` 均通过                                                                      | 下载 asset `biuplayer-macos-x64` / `biuplayer-macos-arm64` 后本机校验                                                 |
-| Release tag        | **v0.1.0 已重建**（`903739f`）；9 个资产（7 个平台包 + `SHA256SUMS` + `release-manifest.json`）                                                         | `.github/workflows/release.yml`；release run `51513102764`；draft 未发布                                              |
-| Release 校验       | release run 产出 7 个平台资产与 2 个元数据文件；7 个平台资产 SHA-256 与 attestation 本机校验通过；x64/arm64 DMG `hdiutil verify` 通过；Linux 包冒烟通过 | release run `51513102764`；`SHA256SUMS`、`gh attestation verify`、`hdiutil verify`；Linux smoke `51515084090`         |
+| Release tag        | **v0.1.0 已重建**（`4cb169c`）；9 个资产（7 个平台包 + `SHA256SUMS` + `release-manifest.json`）                                                         | `.github/workflows/release.yml`；release run `51610831355`；draft 未发布                                              |
+| Release 校验       | release run 产出 7 个平台资产与 2 个元数据文件；7 个平台资产 SHA-256 与 attestation 本机校验通过；x64/arm64 DMG `hdiutil verify` 通过；Linux 包冒烟通过 | release run `51610831355`；`SHA256SUMS`、`gh attestation verify`、`hdiutil verify`；Linux smoke `51622230823`         |
 | 性能基准           | macOS x64 打包基线通过；详见 `docs/Performance.md`                                                                                                      | `benchmark.spec.ts` / `soak.spec.ts`                                                                                  |
 | 10 万文件扫描      | 100,000 文件入库、errors=0、33.19s；暂停/恢复 302ms；最大帧间隔 87.9ms（开发构建）                                                                      | `docs/benchmarks/scan-100000-darwin-x64.json`；`tests/benchmark/benchmark.spec.ts`                                    |
 | 8 小时长稳         | **通过**：480 样本、28,800 秒，结束仍 `playing`；Electron 内存 435.6→331.0MB（峰值 455.8MB），引擎 RSS 6.87→4.35MB，内存增长断言通过                    | `docs/benchmarks/soak-darwin-x64.json`、`soak-darwin-x64.jsonl`                                                       |
-| Linux 包冒烟       | 5 个作业通过：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage                                                                                  | `.github/workflows/linux-package-smoke.yml`；最终 release 产物 run `51515084090`（release `51513102764`）             |
-| 分支保护           | `quality` 必需、strict、PR 必需、0 审批、对话解决、`enforce_admins=true`                                                                                | GitHub repository settings                                                                                            |
+| Linux 包冒烟       | 5 个作业通过：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage                                                                                  | `.github/workflows/linux-package-smoke.yml`；最终 release 产物 run `51622230823`（release `51610831355`）             |
+| 分支保护           | `quality`、`windows-unit` 必需、strict、PR 必需、0 审批、对话解决、`enforce_admins=true`                                                                | GitHub repository settings                                                                                            |
 
 ## 3. P0 逐项验收清单
 
@@ -82,18 +82,18 @@
 | F-SET-06  | 关于页         | 通过   | `settings.spec.ts`（版本/运行时/许可）                                                                                                                                                         |
 | F-I18N-01 | 多语言         | 通过   | `locales.test.ts`、`i18n.spec.ts`、`check-i18n` 与 `i18n-scan.test.ts`                                                                                                                         |
 | F-NET-04  | 隐私保证       | 通过   | `network-security.spec.ts`、`network-guard.test.ts`、`audit:network`                                                                                                                           |
-| F-REL-01  | CI 构建矩阵    | 通过   | `.github/workflows/release.yml`；dry-run `50717796913` 与最终 release run `51513102764` 四平台构建成功                                                                                         |
-| F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）；最终 release zip **148,755,085 字节**，低于 150MB                                                                             |
+| F-REL-01  | CI 构建矩阵    | 通过   | `.github/workflows/release.yml`；dry-run `50717796913` 与最终 release run `51610831355` 四平台构建成功                                                                                         |
+| F-REL-02  | Windows 绿色版 | 通过   | Windows 安装器验证（portable zip、`portable.flag`、不写注册表）；最终 release zip **149,043,991 字节**，低于 150MB                                                                             |
 | F-REL-03  | Windows 安装版 | 通过   | 178 项检查覆盖安装/升级/卸载、文件关联、开机启动与清理                                                                                                                                         |
 | F-REL-04  | macOS 分发包   | 通过   | 最终 release 产出 Intel/Apple Silicon dmg；产物隔离后两份单架构 DMG 均 `hdiutil verify` 通过；`tests/local/macos-dmg.spec.ts` 覆盖校验/挂载/启动；`UserGuide.md` 含未签名与去隔离说明          |
-| F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（最终 release 产物 run `51515084090`）                                                                             |
+| F-REL-05  | Linux 分发包   | 通过   | Linux 冒烟：Ubuntu 20.04/22.04/24.04、Debian 11、Fedora 40、AppImage 均通过（最终 release 产物 run `51622230823`）                                                                             |
 | F-REL-06  | 产物命名       | 通过   | dry-run artifacts 含版本/平台/架构；draft release 命名脚本                                                                                                                                     |
-| F-REL-07  | 校验与溯源     | 通过   | 最终 release run `51513102764` 产出 7 个平台资产、`SHA256SUMS` 与 `release-manifest.json`；7 个平台资产 SHA-256 与 attestation 本机校验通过；x64/arm64 DMG `hdiutil verify` 通过               |
-| F-REL-08  | 发布流程       | 待发布 | 最终 tag/draft 已重建（release run `51513102764`）；人工确认、发布与撤回流程待执行                                                                                                             |
+| F-REL-07  | 校验与溯源     | 通过   | 最终 release run `51610831355` 产出 7 个平台资产、`SHA256SUMS` 与 `release-manifest.json`；7 个平台资产 SHA-256 与 attestation 本机校验通过；x64/arm64 DMG `hdiutil verify` 通过               |
+| F-REL-08  | 发布流程       | 待发布 | 最终 tag/draft 已重建（release run `51610831355`）；人工确认、发布与撤回流程待执行                                                                                                             |
 | F-REL-10  | CI 质量门      | 通过   | PR quality 通过；分支保护必需检查已启用                                                                                                                                                        |
 | F-QA-01   | 日志           | 通过   | `diagnostics.test.ts`、`diagnostics.spec.ts`（分级/轮转/导出/脱敏）                                                                                                                            |
 | F-QA-02   | 崩溃处理       | 通过   | `crash-tracker.test.ts`、启动提示与诊断导出                                                                                                                                                    |
-| F-QA-03   | 单元测试       | 通过   | macOS 基线 144 项通过；Windows 本机 143 项通过、1 项跳过；覆盖率门槛已配置并入 CI                                                                                                              |
+| F-QA-03   | 单元测试       | 通过   | macOS 基线 147 项通过（28 文件）；Windows CI 143 项通过、4 项跳过（28 文件）；覆盖率门槛已配置并入 CI                                                                                          |
 | F-QA-08   | 文档           | 通过   | README、BuildGuide、UserGuide、ThemeDesign、Roadmap、Licenses、Troubleshooting、TestPlan                                                                                                       |
 | F-QA-10   | 桌面安全基线   | 通过   | `session-security.test.ts`、`external.test.ts`、`ipc-validation.test.ts`、CSP/网络审计                                                                                                         |
 
@@ -114,10 +114,10 @@
 
 ## 5. 未关闭项
 
-1. **F-REL-08（发布确认）**：当前 `v0.1.0` tag/draft（`903739f`，release run `51513102764`）的 7 个平台资产 SHA-256、attestation、x64/arm64 DMG `hdiutil verify` 与 Linux 包冒烟均通过；人工确认、发布与撤回流程未执行。
+1. **F-REL-08（发布确认）**：当前 `v0.1.0` tag/draft（`4cb169c`，release run `51610831355`）的 7 个平台资产 SHA-256、attestation、x64/arm64 DMG `hdiutil verify` 与 Linux 包冒烟均通过；人工确认、发布与撤回流程未执行。
 2. **F-AUD-04（真实设备热插拔）**：枚举/切换/回退逻辑与单测/安装器验证已具备，`tests/local/core-audio.spec.ts` 覆盖真实 CoreAudio 非默认设备切换与重启保留；实体 USB DAC/蓝牙/系统切换的 RC 清单未执行。
 3. **F-UI-08（多屏/缩放/拖拽/置顶/透明度）**：`tests/local/window-state.spec.ts` 覆盖原生置顶、透明度和重启后尺寸位置；多屏、系统缩放、真实窗口拖拽需人工 RC。
-4. **人工 RC 清单**：Windows 10 本机已完成开发构建/打包 E2E、损坏库恢复、中文路径播放和包体核对；真实声卡热插拔、NSIS 图形安装/卸载、macOS Apple Silicon 实机、Linux 桌面环境仍需按 `docs/ReleaseProcess.md` 填写。Windows 收口修复与本地自动化测试已随 `v0.1.0`（`903739f`）纳入最终 Draft。
+4. **人工 RC 清单**：Windows 10 本机已完成开发构建/打包 E2E、损坏库恢复、中文路径播放和包体核对；真实声卡热插拔、NSIS 图形安装/卸载、macOS Apple Silicon 实机、Linux 桌面环境仍需按 `docs/ReleaseProcess.md` 填写。Windows 收口修复与本地自动化测试已随 `v0.1.0`（`4cb169c`）纳入最终 Draft。
 5. **M0 出口与性能证据边界**：仓库内没有独立的 M0 出口报告；Mvp T0-10/M0 要求的“三平台各播放一首无损”没有归档证据。`docs/Performance.md` 的启动/内存/CPU/搜索/列表/扫描/8h soak 数据目前仅覆盖 macOS x64 + null 音频后端；NFR-01 的三平台 10 次中位数、Windows/Linux/Apple Silicon 指标与真实声卡（CoreAudio/WASAPI/ALSA）路径尚未采集，仍需人工 RC 补齐。该缺口不等同于新增 P0，但在补齐前不能视为严格满足 M0/T3-04 的三平台证据。
 
 ## 6. T3-09 结论
@@ -137,11 +137,11 @@
 - **关闭窗口解绑异常**：`OpenRequestController` 在窗口/WebContents 已销毁时跳过解绑，修复窗口关闭时 `Unhandled TypeError: Object has been destroyed`；新增 `tests/unit/open-requests.test.ts`。
 - **发布产物隔离**：`release.yml` 原先每个平台 job 上传全部平台 glob，两个 macOS artifact 都包含 x64/arm64 两个 DMG，下载合并时重复文件名覆盖，导致哈希/attestation 通过但 DMG 损坏（`hdiutil verify` 错误 3840）。已改为各平台/架构独立上传，macOS 仅上传 `matrix.arch` 对应 DMG；dry-run `50717796913` 验证两个 artifact 各仅含一个 DMG 且均可挂载。
 - 旧 tag/draft 已撤回（run `50696049984` 修复前版本、run `50713756085` 产物损坏版本）；`536d15b` 重建（run `50727977741`）通过了产物隔离修复后的校验，但不包含三个后续修复。
-- 最终 tag `v0.1.0` 于 2026-12-24 重建于 `903739f`；release run `51513102764` 成功，9 个资产（7 个平台包 + `SHA256SUMS` + `release-manifest.json`）；7 个平台资产 SHA-256 与 attestation 本机校验通过；x64/arm64 DMG `hdiutil verify` 通过；Linux 冒烟 run `51515084090` 通过；draft 未发布。
+- 最终 tag `v0.1.0` 于 2026-12-24 重建于 `4cb169c`；release run `51610831355` 成功，9 个资产（7 个平台包 + `SHA256SUMS` + `release-manifest.json`）；7 个平台资产 SHA-256 与 attestation 本机校验通过；x64/arm64 DMG `hdiutil verify` 通过；Linux 冒烟 run `51622230823` 通过；draft 未发布。
 - **Windows 损坏库恢复**：隔离前关闭 SQLite 句柄，修复 Windows 上 `EPERM` 导致无法启动；`windows-unit` 已写入 CI 工作流，分支保护仍只要求 `quality`。
 - **Windows 短路径排除**：扫描比较改用 native realpath，避免 `ADMINI~1` 与 `Administrator` 被当成不同目录；回归见 `scanner-paths.test.ts` 与 `library-scan.spec.ts`。
-- **Windows 包体**：打包后只保留当前平台 `better-sqlite3` 预编译文件。本机 zip 148,755,670 字节、NSIS 117,321,197 字节；最终 release zip 148,755,085 字节，低于 150MB。
-- **Windows 本机 RC（2026-12-24）**：开发构建与打包产物 E2E 各 33 项通过；打包启动、损坏库隔离、中文路径播放通过。Windows 收口修复与本地自动化测试已随 `v0.1.0`（`903739f`）重建并纳入最终 Draft。
+- **Windows 包体**：打包后只保留当前平台 `better-sqlite3` 预编译文件。本机 zip 148,755,670 字节、NSIS 117,321,197 字节；最终 release zip 149,043,991 字节，低于 150MB。
+- **Windows 本机 RC（2026-12-24）**：开发构建与打包产物 E2E 各 33 项通过；打包启动、损坏库隔离、中文路径播放通过。Windows 收口修复与本地自动化测试已随 `v0.1.0`（`4cb169c`）重建并纳入最终 Draft。
 - **本机自动化测试（2026-12-24）**：新增 `tests/local/core-audio.spec.ts`、`window-state.spec.ts`、`macos-dmg.spec.ts`；真实 CoreAudio 非默认设备切换与重启保持、原生窗口属性/尺寸恢复、DMG 校验/挂载/启动各 1 项通过（macOS x64）。
 
 更新约定：关闭每一项后同步更新 §3 的 P0 表、§4 的 US 表、`docs/TestPlan.md` 与 `docs/Performance.md`，并在 PR 中附上对应 CI/运行链接。
