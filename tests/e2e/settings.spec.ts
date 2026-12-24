@@ -138,7 +138,7 @@ test('restores default settings while keeping library folders and playlists', as
       closeToTray: false,
       syncEnabled: true,
       directories: 1,
-      directoriesPath: realpathSync(musicDir),
+      directoriesPath: realpathSync.native(musicDir),
       playlists: ['Keep me']
     })
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')

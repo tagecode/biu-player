@@ -217,15 +217,21 @@ export class DatabaseService {
   }
 
   private openWithRecovery(): Database.Database {
+    let database: Database.Database | null = null
     try {
-      const database = new Database(this.filePath)
+      database = new Database(this.filePath)
       const check = database.pragma('quick_check', { simple: true })
       if (check === 'ok') {
         return database
       }
       database.close()
+      database = null
       throw new Error('database disk image is malformed')
     } catch (error) {
+      // Windows cannot rename a file while SQLite still holds the handle.
+      if (database?.open) {
+        database.close()
+      }
       if (!isCorruptionError(error) || this.filePath === ':memory:') {
         throw error
       }

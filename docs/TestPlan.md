@@ -18,6 +18,14 @@
 - Vitest：26 个文件、139 项通过；核心逻辑整体 86.69% statements / 88.15% lines。
 - 引擎：`engine/build` 下 CTest 2/2 通过。
 - E2E：33 项通过，含核心路径、安全、文件拖放和 1 万条播放列表回归。
+
+Windows 10 x64 本机基线（2026-12-24，含本轮收口修复）：
+
+- Vitest：27 个文件、143 项通过、1 项跳过。
+- 引擎：`engine/build` 下 CTest 2/2 通过。
+- 开发构建 E2E：33 项通过。
+- 打包产物 E2E：`BIU_E2E_EXECUTABLE=dist/win-unpacked/biu-player.exe` 下 33 项通过；静态引擎为 FFmpeg 7.1.1，无额外 FFmpeg DLL。
+- 打包冒烟：损坏 `library.db` 会隔离为 `library.db.corrupt-*` 并以新库启动；中文路径 `夜曲.wav` 可扫描并进入 `playing`。
 - Windows 安装器验证：GitHub Actions `windows-installer` 对 NSIS 安装/升级/卸载、文件关联、开机启动、portable zip 与 `--hidden` 启动执行 178 项检查，run `50824887062` 通过（最终 tag 代码 `81f3f6c`）。
 - 性能基准：macOS x64 打包产物基线通过，数值见 [Performance.md](Performance.md)；8 小时长稳已通过（480 样本、28,800 秒、结束仍 `playing`、内存无增长，见 Performance.md §5）；三平台复测与真实声卡人工 RC 见 T3-04/T3-07 记录。
 - 十万文件扫描（F-LIB-02）：开发构建下 100,000 文件全部入库、耗时 33.19s、errors=0，暂停 302ms，最大 rAF 间隔 87.9ms；原始数据见 [scan-100000-darwin-x64.json](benchmarks/scan-100000-darwin-x64.json)、说明见 [Performance.md](Performance.md)。
@@ -87,6 +95,8 @@ pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
 6. 运行 `pnpm build`、`electron-builder --dir --linux` 和 `xvfb-run -a pnpm exec playwright test`。
 7. 构建失败或 E2E 失败时，Playwright 的 `test-results/` 作为 artifact 上传。
 
+同一工作流的 `windows-unit` job 在 `windows-latest` 上运行 `pnpm run test:unit`，用来拦住 Linux 上看不到的 Windows 文件锁/路径问题（例如损坏库隔离时必须先关闭 SQLite 句柄）。
+
 性能基准/长稳测试不加入 PR 质量门，以免耗时与硬件波动阻塞合并；由 T3-04 归档、发布前按 [Performance.md](Performance.md) 复测。
 
 ### 平台打包验证
@@ -100,7 +110,7 @@ pnpm exec playwright show-trace test-results/<场景目录>/trace.zip
 
 `main` 已启用分支保护（2026-12-21 通过 GitHub API 核对）：
 
-- 必需状态检查：`quality`（对应 `.github/workflows/ci.yml` 的 `quality` job）。
+- 必需状态检查：`quality`（对应 `.github/workflows/ci.yml` 的 `quality` job）。`windows-unit` 已加入同一工作流；若要把它变成合并阻断项，需由仓库管理员把它加进必需检查。
 - 合并前必需检查必须为绿色（strict）；只允许通过 Pull Request 合并，当前要求 0 个审批、review conversation 必须解决、新提交后驳回旧审批。
 - 禁止直接 push、force push 与删除受保护分支；`enforce_admins=true`，管理员同样受必需检查约束。
 - 仓库文件只能声明工作流，无法自动写入 GitHub 的分支保护设置；当前配置由管理员通过 GitHub API 设置。工作流名称或 job 名变化时必须同步更新必需检查。

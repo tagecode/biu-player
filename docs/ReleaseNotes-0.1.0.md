@@ -41,6 +41,9 @@ gh attestation verify BiuPlayer_0.1.0_mac_x64.dmg --repo tagecode/biu-player
 - 启动时自动识别不含版本号的旧版 `library.db`；结构兼容时原地接管，不兼容时备份为 `library.db.legacy-*` 并以新库启动，避免 `table tracks already exists` 导致无法启动。
 - 修复 `pnpm dev` 下界面空白：开发环境 CSP 允许 Vite/React Fast Refresh 的内联 preamble 与本机 HMR 连接；生产环境 CSP 保持不变。
 - 调整 SQLite 关闭时机：等所有渲染窗口关闭后再关闭数据库，避免退出过程中在途曲库请求报 `The database connection is not open`。
+- Windows 上损坏的曲库会先关闭数据库再隔离，避免文件占用导致无法恢复启动。
+- Windows 排除目录同时识别 8.3 短路径和长路径，已排除文件夹不会被重新扫描进曲库。
+- Windows 可播放路径中含有中文等非 ASCII 字符的音频文件。
 
 ## 安装提示
 

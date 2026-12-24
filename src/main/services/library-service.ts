@@ -247,7 +247,7 @@ export class LibraryService {
     return this.options.getExcludeDirectories().flatMap((directory) => {
       if (!directory.trim()) return []
       try {
-        return [realpathSync(directory)]
+        return [realpathSync.native(directory)]
       } catch {
         return [resolve(directory)]
       }

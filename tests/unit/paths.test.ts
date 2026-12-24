@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -69,5 +69,19 @@ describe('path boundary helpers', () => {
 
     expect(isRealPathInside(root, insideFile)).toBe(true)
     expect(isRealPathInside(root, join(escapeLink, 'secret.flac'))).toBe(false)
+  })
+
+  it('accepts a file inside the root when Windows short and long paths are mixed', () => {
+    if (process.platform !== 'win32') return
+
+    const { root } = makeRoot()
+    const insideFile = join(root, 'inside.flac')
+    writeFileSync(insideFile, 'not audio')
+    const longRoot = realpathSync.native(root)
+    const shortFile = join(realpathSync(root), 'inside.flac')
+    if (longRoot.toLowerCase() === realpathSync(root).toLowerCase()) return
+
+    expect(isRealPathInside(longRoot, shortFile)).toBe(true)
+    expect(isRealPathInside(realpathSync(root), join(longRoot, 'inside.flac'))).toBe(true)
   })
 })

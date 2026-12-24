@@ -34,7 +34,8 @@ export function assertPathInside(parent: string, candidate: string): string {
  */
 export function isRealPathInside(parent: string, candidate: string): boolean {
   try {
-    return isPathInside(realpathSync(parent), realpathSync(candidate))
+    // Native realpath expands Windows 8.3 short names so mixed forms still compare.
+    return isPathInside(realpathSync.native(parent), realpathSync.native(candidate))
   } catch {
     return false
   }

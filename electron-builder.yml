@@ -6,6 +6,8 @@ directories:
   buildResources: build
   output: dist
 
+afterPack: scripts/after-pack.mjs
+
 files:
   - '!**/.vscode/*'
   - '!src/**'
@@ -25,6 +27,9 @@ files:
   - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json,tsconfig.test.json,vitest.config.mts,playwright.config.ts}'
   - '!{.editorconfig,.gitignore,.nvmrc}'
   - '!.github/**'
+  - '!**/node_modules/better-sqlite3/deps/**'
+  - '!**/node_modules/better-sqlite3/src/**'
+  - '!**/node_modules/better-sqlite3/binding.gyp'
 
 asarUnpack:
   - resources/**

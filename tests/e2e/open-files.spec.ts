@@ -31,6 +31,13 @@ async function waitForExit(child: ChildProcess, timeoutMs = 20_000): Promise<num
 
 function spawnSecondInstance(userDataDir: string, args: string[]): ChildProcess {
   const sandboxArgs = process.env.BIU_E2E_NO_SANDBOX === '1' ? ['--no-sandbox'] : []
+  const packagedExecutable = process.env.BIU_E2E_EXECUTABLE?.trim()
+  if (packagedExecutable) {
+    return spawn(packagedExecutable, [...sandboxArgs, ...args], {
+      env: createAppEnv(userDataDir),
+      stdio: 'ignore'
+    })
+  }
   return spawn(electronExecutable, [...sandboxArgs, process.cwd(), ...args], {
     env: createAppEnv(userDataDir),
     stdio: 'ignore'
@@ -42,7 +49,7 @@ test('forwards a file from a second instance and starts playback', async () => {
   const fixtureDir = mkdtempSync(join(tmpdir(), 'biu-open-'))
   const filePath = join(fixtureDir, 'open-track.wav')
   writeSineWav(filePath, 10)
-  const resolvedPath = realpathSync(filePath)
+  const resolvedPath = realpathSync.native(filePath)
   let runtime: RunningApp | null = null
   let second: ChildProcess | null = null
 

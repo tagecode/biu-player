@@ -1,8 +1,21 @@
-import { resolve, sep } from 'node:path'
+import { realpathSync } from 'node:fs'
+import { basename, dirname, join, resolve, sep } from 'node:path'
+
+function canonicalPath(path: string): string {
+  const resolved = resolve(path)
+  try {
+    // Windows `realpathSync` keeps 8.3 short names; native realpath expands them.
+    return realpathSync.native(resolved)
+  } catch {
+    const parent = dirname(resolved)
+    if (parent === resolved) return resolved
+    return join(canonicalPath(parent), basename(resolved))
+  }
+}
 
 function comparablePath(path: string): string {
-  const resolved = resolve(path)
-  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+  const canonical = canonicalPath(path)
+  return process.platform === 'win32' ? canonical.toLowerCase() : canonical
 }
 
 /**
